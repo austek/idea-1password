@@ -36,7 +36,7 @@ class OnePasswordMacro internal constructor(
 
     override fun expand(dataContext: DataContext, vararg args: String): String? {
         if (args.size != 1) return null
-        // Java run configurations give no project for VM Options, so that answer counts for every project.
+        // Java run configurations give no project for VM Options, so all calls without a project share one answer.
         val project = CommonDataKeys.PROJECT.getData(dataContext)
         MacroConsent.require(project, args[0])
         return readOffThread(project, args[0])

@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 - Requires a 2026.3 or later IDE
-- The 1Password macro asks before it reads a secret reference for the first time
+- The 1Password macro asks before it reads a secret reference for the first time, separately for each account setting, and names the account
 - An answer that the macro asks for without a project, such as for Java VM Options, counts for all projects
 - A "Forget Allowed Secrets" button in the settings withdraws the answers of all projects
 - Where the macro cannot show the question, it does not read the secret, and the program can start without it

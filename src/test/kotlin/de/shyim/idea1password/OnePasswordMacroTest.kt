@@ -62,6 +62,7 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
 
     fun testSendsTheReferenceAndTheAccount() {
         OnePasswordSettings.getInstance(project).loadState(OnePasswordState().apply { account = "work" })
+        MacroConsent.allow(project, "op://v/i/f")
 
         assertEquals("secret-value", expandInReadAction().getOrThrow())
 

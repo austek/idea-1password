@@ -7,6 +7,7 @@ import com.intellij.notification.Notifications
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.TestDialog
@@ -167,6 +168,63 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         assertTrue(shown.single().content.contains("can start without it"))
     }
 
+    fun testAsksAgainAfterTheAccountChanges() {
+        val settings = OnePasswordSettings.getInstance(project)
+        answer(ALLOW)
+        macro.expand(inProject, reference)
+
+        try {
+            settings.setAccount("other-account")
+            macro.expand(inProject, reference)
+        } finally {
+            settings.setAccount("")
+        }
+
+        assertEquals(2, questions.size)
+    }
+
+    fun testTheQuestionNamesTheAccount() {
+        val settings = OnePasswordSettings.getInstance(project)
+        answer(ALLOW)
+
+        try {
+            settings.setAccount("work<b>")
+            macro.expand(inProject, reference)
+        } finally {
+            settings.setAccount("")
+        }
+
+        assertTrue(questions.single().contains("work&lt;b&gt;"))
+    }
+
+    fun testAsksForTheNewAccountWhenItChangesWhileTheQuestionIsOpen() {
+        val settings = OnePasswordSettings.getInstance(project)
+        answerAllowAndChangeTheAccount()
+
+        try {
+            macro.expand(inProject, reference)
+        } finally {
+            settings.setAccount("")
+        }
+        macro.expand(inProject, reference)
+
+        assertEquals(2, questions.size)
+        assertTrue(questions.last().contains("other-account"))
+    }
+
+    fun testAForgetThatFollowsTheAnswerIsNotUndone() {
+        answerAllowAndThenForget()
+        val expansion = ApplicationManager.getApplication()
+            .executeOnPooledThread<String?> { macro.expand(inProject, reference) }
+        PlatformTestUtil.waitForFuture(expansion)
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        answer(ALLOW)
+        macro.expand(inProject, reference)
+
+        assertEquals(2, questions.size)
+    }
+
     private fun clickForgetButton() {
         val page = OnePasswordConfigurable(project)
         try {
@@ -219,7 +277,7 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         val expanded = MacroManager.getInstance()
             .expandSilentMacros("\$1Password($reference)\$", true, inProject)
 
-        assertFalse(expanded!!.contains("secret-value"))
+        assertEquals("", expanded)
         assertFalse(fakeOp.resolve("calls.log").exists())
         assertEmpty(questions)
     }
@@ -241,6 +299,22 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         TestDialogManager.setTestDialog { message ->
             questions.add(message)
             option
+        }
+    }
+
+    private fun answerAllowAndChangeTheAccount() {
+        TestDialogManager.setTestDialog { message ->
+            questions.add(message)
+            OnePasswordSettings.getInstance(project).setAccount("other-account")
+            ALLOW
+        }
+    }
+
+    private fun answerAllowAndThenForget() {
+        TestDialogManager.setTestDialog { message ->
+            questions.add(message)
+            ApplicationManager.getApplication().invokeLater({ MacroConsent.forget() }, ModalityState.any())
+            ALLOW
         }
     }
 
