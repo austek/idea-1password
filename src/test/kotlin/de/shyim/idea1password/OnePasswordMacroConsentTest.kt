@@ -213,13 +213,14 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
     }
 
     fun testSilentExpansionNeitherAsksNorReads() {
-        useFakeOp()
+        val fakeOp = useFakeOp()
         answer(ALLOW)
 
         val expanded = MacroManager.getInstance()
             .expandSilentMacros("\$1Password($reference)\$", true, inProject)
 
         assertFalse(expanded!!.contains("secret-value"))
+        assertFalse(fakeOp.resolve("calls.log").exists())
         assertEmpty(questions)
     }
 
@@ -256,11 +257,12 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         return shown
     }
 
-    private fun useFakeOp() {
+    private fun useFakeOp(): File {
         val dir = kotlin.io.path.createTempDirectory("fake-op").toFile().apply { deleteOnExit() }
         val fake = File("src/test/testData/fake-op/op").copyTo(dir.resolve("op"))
         fake.setExecutable(true)
         OPManager.executable = fake.path
+        return dir
     }
 
     private companion object {

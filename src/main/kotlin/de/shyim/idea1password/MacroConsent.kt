@@ -37,11 +37,13 @@ internal object MacroConsent {
         allow(project, reference)
     }
 
+    @Synchronized
     fun allow(project: Project?, reference: String) {
         PropertiesComponent.getInstance().setList(ALLOWED, allowed() + entry(project, reference))
     }
 
     /** Forgets the answers of every project, and those given without a project. */
+    @Synchronized
     fun forget() {
         PropertiesComponent.getInstance().setList(ALLOWED, emptyList())
     }
