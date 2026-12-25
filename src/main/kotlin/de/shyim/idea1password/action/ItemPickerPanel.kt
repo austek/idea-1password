@@ -37,6 +37,7 @@ internal class ItemPickerPanel(
 
     init {
         setUpTable()
+        installDoubleClick()
         search.addDocumentListener(object : DocumentAdapter() {
             override fun textChanged(e: DocumentEvent) = filter()
         })
@@ -55,12 +56,24 @@ internal class ItemPickerPanel(
 
     private fun setUpTable() {
         table.visibleRowCount = VISIBLE_ROWS
+        // Sorter listeners run newest first, so adding this before the table's own runs it after the rows move.
+        sorter.addRowSorterListener { revealSelection() }
         table.rowSorter = sorter
         table.selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
         table.emptyText.text = OnePassword.message("itemNoMatch")
         val renderer = DefaultTableCellRenderer()
         renderer.putClientProperty("html.disable", true)
         table.setDefaultRenderer(Any::class.java, renderer)
+    }
+
+    private fun installDoubleClick() {
+        object : DoubleClickListener() {
+            override fun onDoubleClick(event: MouseEvent): Boolean {
+                if (table.rowAtPoint(event.point) < 0) return false
+                pickSelected()
+                return true
+            }
+        }.installOn(table)
     }
 
     private fun filter() {
@@ -70,6 +83,12 @@ internal class ItemPickerPanel(
 
     private fun selectFirstRow() {
         if (table.rowCount > 0) table.setRowSelectionInterval(0, 0)
+        revealSelection()
+    }
+
+    private fun revealSelection() {
+        val row = table.selectedRow
+        if (row >= 0) table.scrollRectToVisible(table.getCellRect(row, 0, true))
     }
 }
 
@@ -87,12 +106,6 @@ internal fun showItemPopup(project: Project, editor: Editor, items: List<VaultLi
 private fun installKeys(panel: ItemPickerPanel) {
     ScrollingUtil.installActions(panel.table, true, panel.search.textEditor)
     DumbAwareAction.create { panel.pickSelected() }.registerCustomShortcutSet(CommonShortcuts.ENTER, panel)
-    object : DoubleClickListener() {
-        override fun onDoubleClick(event: MouseEvent): Boolean {
-            panel.pickSelected()
-            return true
-        }
-    }.installOn(panel.table)
 }
 
 private fun itemPopup(project: Project, panel: ItemPickerPanel): JBPopup {
