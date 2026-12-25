@@ -19,4 +19,6 @@
 - Generate new Passwords: You can generate using the Generate menu new secrets and insert the reference to it
 - Choose a Secret from your Vault: You can search in your Vault and insert the reference to the item
 - Pass secrets as command line arguments into Run Configurations with macros. The macro asks before it reads a secret for the first time.
+  Other programs on your computer can read command line arguments and VM options, and the run console can show them.
+  Do not use the macro for secrets on a shared computer. Check a project's run configurations before you run them.
 <!-- Plugin description end -->
