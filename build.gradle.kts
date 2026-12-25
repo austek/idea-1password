@@ -114,6 +114,9 @@ intellijPlatform {
 changelog {
     version.set(properties("pluginVersion"))
     groups.set(emptyList())
+    // The plugin's defaults drop the brackets and add a date.
+    header.set(version.map { "[$it]" })
+    unreleasedTerm.set("[Unreleased]")
 }
 
 // Configure Gradle Qodana Plugin - read more: https://github.com/JetBrains/gradle-qodana-plugin
