@@ -7,7 +7,11 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 
-class OnePasswordMacro : Macro(), MacroWithParams {
+class OnePasswordMacro internal constructor(
+    private val read: (Project?, String) -> String,
+) : Macro(), MacroWithParams {
+    constructor() : this(OPManager::readPath)
+
     override fun getName(): String {
         return "1Password"
     }
@@ -31,10 +35,11 @@ class OnePasswordMacro : Macro(), MacroWithParams {
 
     // The platform expands macros inside a read action and reports an error if a process starts there.
     // Keep the wait non-cancellable: a cancelled read action runs again and would start `op` again.
+    // The caller stays blocked until `op` ends or times out, and the platform does not report it.
     private fun readOffThread(project: Project?, reference: String): String {
-        val read = ApplicationManager.getApplication().executeOnPooledThread<Result<String>> {
-            runCatching { OPManager.readPath(project, reference) }
+        val result = ApplicationManager.getApplication().executeOnPooledThread<Result<String>> {
+            runCatching { read(project, reference) }
         }
-        return read.get().getOrThrow()
+        return result.get().getOrThrow()
     }
 }

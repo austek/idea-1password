@@ -38,7 +38,10 @@ dependencies {
         intellijIdea(properties("platformVersion"))
 
         // Plugin Dependencies. Uses `platformPlugins` property from the gradle.properties file.
-        plugins(properties("platformPlugins").split(',').map(String::trim).filter(String::isNotEmpty))
+        val (marketplace, bundled) = properties("platformPlugins").split(',').map(String::trim).filter(String::isNotEmpty)
+            .partition { ':' in it }
+        plugins(marketplace)
+        bundledPlugins(bundled)
 
         testFramework(TestFrameworkType.Platform)
         // Only the tests need the XML module.
@@ -83,7 +86,7 @@ intellijPlatform {
         // Get the latest available change notes from the changelog file
         changeNotes.set(provider {
             changelog.run {
-                val item = getOrNull(properties("pluginVersion")) ?: getLatest()
+                val item = getOrNull(properties("pluginVersion")) ?: getOrNull(unreleasedTerm.get()) ?: getLatest()
                 renderItem(item.withHeader(false), Changelog.OutputType.HTML)
             }
         })
@@ -117,6 +120,7 @@ changelog {
     // Keeps the `[version]` headings of CHANGELOG.md. The default headings drop the brackets and add a date.
     header.set(version.map { "[$it]" })
     unreleasedTerm.set("[Unreleased]")
+    combinePreReleases.set(false)
 }
 
 // Configure Gradle Qodana Plugin - read more: https://github.com/JetBrains/gradle-qodana-plugin
@@ -151,7 +155,7 @@ tasks {
     patchChangelog {
         doLast {
             val changelogFile = outputFile.get().asFile
-            changelogFile.writeText(changelogFile.readText().replace(Regex("(?m)^## (\\d\\S*)"), "## [$1]"))
+            changelogFile.writeText(changelogFile.readText().replace(Regex("(?m)^## (\\d+\\.\\d+\\.\\d+\\S*)"), "## [$1]"))
         }
     }
 
@@ -159,7 +163,7 @@ tasks {
         dependsOn("patchChangelog")
     }
 
-    // The Plugin Verifier task alone checks neither the plugin structure nor the project configuration.
+    // `verifyPlugin` does not run these two tasks by itself.
     verifyPlugin {
         dependsOn("verifyPluginStructure", "verifyPluginProjectConfiguration")
     }

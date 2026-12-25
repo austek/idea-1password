@@ -21,6 +21,7 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
     override fun tearDown() {
         try {
             OPManager.executable = "op"
+            OnePasswordSettings.getInstance(project).loadState(OnePasswordState())
             dir.deleteRecursively()
         } finally {
             super.tearDown()
@@ -40,10 +41,33 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         assertEquals("fake failure\n", failure?.message)
     }
 
-    private fun expandInReadAction(): Result<String?> {
+    fun testReadsOutsideTheReadAction() {
+        var readAccess: Boolean? = null
+        val macro = OnePasswordMacro { _, _ ->
+            readAccess = ApplicationManager.getApplication().isReadAccessAllowed
+            "value"
+        }
+
+        assertEquals("value", expandInReadAction(macro).getOrThrow())
+
+        assertEquals(false, readAccess)
+    }
+
+    fun testSendsTheReferenceAndTheAccount() {
+        OnePasswordSettings.getInstance(project).loadState(OnePasswordState().apply { account = "work" })
+
+        assertEquals("secret-value", expandInReadAction().getOrThrow())
+
+        assertEquals(
+            "ARGV: [read] [-n] [op://v/i/f]\nOP_ACCOUNT=work\nSTDIN:\n",
+            dir.resolve("calls.log").readText(),
+        )
+    }
+
+    private fun expandInReadAction(macro: OnePasswordMacro = OnePasswordMacro()): Result<String?> {
         val application = ApplicationManager.getApplication()
         val expand = Computable {
-            OnePasswordMacro().expand(SimpleDataContext.getProjectContext(project), "op://v/i/f")
+            macro.expand(SimpleDataContext.getProjectContext(project), "op://v/i/f")
         }
         // The platform logs an exception that leaves a pooled thread, so it travels as a value.
         return application.executeOnPooledThread<Result<String?>> {
