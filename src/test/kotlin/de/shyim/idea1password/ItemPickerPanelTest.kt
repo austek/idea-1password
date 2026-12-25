@@ -7,6 +7,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import de.shyim.idea1password.action.ItemPickerPanel
 import de.shyim.idea1password.dict.VaultListItem
 import java.awt.Container
+import java.awt.Point
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
@@ -144,6 +145,20 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
         assertEquals(0, panel.table.selectedRow)
     }
 
+    fun testPageKeysMoveByTheRowsOnScreen() {
+        val panel = panel(*manyItems())
+        val shorter = -panel.table.rowHeight * 8
+        shown(panel, extraHeight = shorter)
+        val onScreen = panel.table.visibleRect.height / panel.table.rowHeight
+        assertTrue("$onScreen rows on screen", onScreen in 1..10)
+
+        press(panel.search.textEditor, KeyEvent.VK_PAGE_DOWN)
+        assertEquals(onScreen, panel.table.selectedRow)
+
+        press(panel.search.textEditor, KeyEvent.VK_PAGE_UP)
+        assertEquals(0, panel.table.selectedRow)
+    }
+
     fun testArrowKeysDoNothingWhenNoRowMatches() {
         val panel = panel()
         panel.search.text = "no such item"
@@ -168,6 +183,15 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
         doubleClick(table, table.rowHeight / 2)
 
         assertEquals(listOf("Api"), picked.map { it.title })
+    }
+
+    fun testDoubleClickPicksTheClickedRow() {
+        val table = shown(panel()).table
+
+        doubleClick(table, table.rowHeight * 2 + table.rowHeight / 2)
+
+        assertEquals(table.getValueAt(2, 0), picked.single().title)
+        assertEquals(table.getValueAt(2, 1), picked.single().vaultName)
     }
 
     fun testDoubleClickBelowTheRowsPicksNothing() {
@@ -214,6 +238,9 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
         table.mouseListeners
             .filter { it.javaClass.name.startsWith("javax.swing.plaf") }
             .forEach(table::removeMouseListener)
+        // Stands in for the removed look-and-feel handler, which selects the pressed row.
+        val row = table.rowAtPoint(Point(5, y))
+        if (row >= 0) table.setRowSelectionInterval(row, row)
         val at = System.currentTimeMillis()
         for (clicks in 1..times) {
             for (id in listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED)) {

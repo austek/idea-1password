@@ -52,10 +52,12 @@ internal class ItemPickerPanel(
     private fun installKeys() {
         onSearchKey(KeyEvent.VK_UP) { Math.floorMod(table.selectedRow.coerceAtLeast(0) - 1, table.rowCount) }
         onSearchKey(KeyEvent.VK_DOWN) { Math.floorMod(table.selectedRow + 1, table.rowCount) }
-        onSearchKey(KeyEvent.VK_PAGE_UP) { (table.selectedRow - VISIBLE_ROWS).coerceAtLeast(0) }
-        onSearchKey(KeyEvent.VK_PAGE_DOWN) { (table.selectedRow + VISIBLE_ROWS).coerceAtMost(table.rowCount - 1) }
+        onSearchKey(KeyEvent.VK_PAGE_UP) { (table.selectedRow - rowsOnScreen()).coerceAtLeast(0) }
+        onSearchKey(KeyEvent.VK_PAGE_DOWN) { (table.selectedRow + rowsOnScreen()).coerceAtMost(table.rowCount - 1) }
         DumbAwareAction.create { pickSelected() }.registerCustomShortcutSet(CommonShortcuts.ENTER, this)
     }
+
+    private fun rowsOnScreen() = (table.visibleRect.height / table.rowHeight).coerceAtLeast(1)
 
     private fun onSearchKey(key: Int, target: () -> Int) {
         DumbAwareAction.create { if (table.rowCount > 0) select(target()) }
