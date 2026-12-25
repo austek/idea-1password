@@ -1,6 +1,7 @@
 package de.shyim.idea1password.action
 
 import com.intellij.openapi.actionSystem.CommonShortcuts
+import com.intellij.openapi.actionSystem.CustomShortcutSet
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
@@ -8,7 +9,6 @@ import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.DoubleClickListener
-import com.intellij.ui.ScrollingUtil
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.table.JBTable
@@ -17,6 +17,7 @@ import de.shyim.idea1password.OnePassword
 import de.shyim.idea1password.dict.VaultListItem
 import java.awt.BorderLayout
 import java.awt.Dimension
+import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import javax.swing.JPanel
 import javax.swing.ListSelectionModel
@@ -44,9 +45,29 @@ internal class ItemPickerPanel(
         add(search, BorderLayout.NORTH)
         add(scrollPane(), BorderLayout.CENTER)
         selectFirstRow()
+        installKeys()
     }
 
-    // JTable installs its header only in addNotify, which runs after the popup takes its size.
+    // Not ScrollingUtil: it counts model rows, so its keys select rows that a search has hidden.
+    private fun installKeys() {
+        onSearchKey(KeyEvent.VK_UP) { Math.floorMod(table.selectedRow.coerceAtLeast(0) - 1, table.rowCount) }
+        onSearchKey(KeyEvent.VK_DOWN) { Math.floorMod(table.selectedRow + 1, table.rowCount) }
+        onSearchKey(KeyEvent.VK_PAGE_UP) { (table.selectedRow - VISIBLE_ROWS).coerceAtLeast(0) }
+        onSearchKey(KeyEvent.VK_PAGE_DOWN) { (table.selectedRow + VISIBLE_ROWS).coerceAtMost(table.rowCount - 1) }
+        DumbAwareAction.create { pickSelected() }.registerCustomShortcutSet(CommonShortcuts.ENTER, this)
+    }
+
+    private fun onSearchKey(key: Int, target: () -> Int) {
+        DumbAwareAction.create { if (table.rowCount > 0) select(target()) }
+            .registerCustomShortcutSet(CustomShortcutSet(key), search.textEditor)
+    }
+
+    private fun select(row: Int) {
+        table.setRowSelectionInterval(row, row)
+        revealSelection()
+    }
+
+    // JTable installs its header only in addNotify, after the popup takes its size, so set it here.
     private fun scrollPane() = JBScrollPane(table).apply { setColumnHeaderView(table.tableHeader) }
 
     fun pickSelected() {
@@ -56,7 +77,7 @@ internal class ItemPickerPanel(
 
     private fun setUpTable() {
         table.visibleRowCount = VISIBLE_ROWS
-        // Sorter listeners run newest first, so adding this before the table's own runs it after the rows move.
+        // Sorter listeners run newest first. Adding this before `table.rowSorter` runs it after the rows move.
         sorter.addRowSorterListener { revealSelection() }
         table.rowSorter = sorter
         table.selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
@@ -98,14 +119,8 @@ internal fun showItemPopup(project: Project, editor: Editor, items: List<VaultLi
         popup.closeOk(null)
         onPick(it)
     }
-    installKeys(panel)
     popup = itemPopup(project, panel)
     popup.showInBestPositionFor(editor)
-}
-
-private fun installKeys(panel: ItemPickerPanel) {
-    ScrollingUtil.installActions(panel.table, true, panel.search.textEditor)
-    DumbAwareAction.create { panel.pickSelected() }.registerCustomShortcutSet(CommonShortcuts.ENTER, panel)
 }
 
 private fun itemPopup(project: Project, panel: ItemPickerPanel): JBPopup {

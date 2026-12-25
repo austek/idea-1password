@@ -1,11 +1,18 @@
 package de.shyim.idea1password
 
+import com.intellij.openapi.actionSystem.CustomShortcutSet
+import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import de.shyim.idea1password.action.ItemPickerPanel
 import de.shyim.idea1password.dict.VaultListItem
 import java.awt.Container
+import java.awt.event.ActionEvent
+import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
+import javax.swing.JComponent
 import javax.swing.JLabel
+import javax.swing.JScrollPane
 import javax.swing.JTable
 import javax.swing.plaf.basic.BasicHTML
 
@@ -16,7 +23,7 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
         val panel = panel()
 
         panel.search.text = "mail"
-        panel.pickSelected()
+        press(panel, KeyEvent.VK_ENTER)
 
         assertEquals(listOf("mail (old)"), picked.map { it.title })
     }
@@ -62,6 +69,13 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
         assertTrue(panel.preferredSize.height >= content)
     }
 
+    fun testTheHeaderIsSetBeforeThePopupOpens() {
+        val table = panel().table
+        val scrollPane = table.parent.parent as JScrollPane
+
+        assertSame(table.tableHeader, scrollPane.columnHeader?.view)
+    }
+
     fun testSearchingScrollsToTheSelectedRow() {
         val panel = shown(panel(*manyItems(60)))
         select(panel.table, panel.table.rowCount - 1)
@@ -77,6 +91,75 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
         panel.table.rowSorter.toggleSortOrder(0)
 
         assertSelectionVisible(panel.table)
+    }
+
+    fun testArrowKeysInTheSearchFieldStayOnTheShownRows() {
+        val panel = panel()
+        panel.search.text = "mail"
+
+        press(panel.search.textEditor, KeyEvent.VK_UP)
+        assertEquals(0, panel.table.selectedRow)
+
+        press(panel.search.textEditor, KeyEvent.VK_DOWN)
+        assertEquals(0, panel.table.selectedRow)
+    }
+
+    fun testArrowKeysInTheSearchFieldWrapAround() {
+        val panel = panel()
+
+        press(panel.search.textEditor, KeyEvent.VK_UP)
+        assertEquals(3, panel.table.selectedRow)
+
+        press(panel.search.textEditor, KeyEvent.VK_DOWN)
+        assertEquals(0, panel.table.selectedRow)
+    }
+
+    fun testUpWithNoSelectionSelectsTheLastRow() {
+        val panel = panel()
+        panel.table.clearSelection()
+
+        press(panel.search.textEditor, KeyEvent.VK_UP)
+
+        assertEquals(3, panel.table.selectedRow)
+    }
+
+    fun testOneClickPicksNothing() {
+        val table = shown(panel()).table
+
+        click(table, table.rowHeight / 2, times = 1)
+
+        assertTrue(picked.isEmpty())
+    }
+
+    fun testPageKeysInTheSearchFieldStopAtTheEnds() {
+        val panel = shown(panel(*manyItems()))
+
+        press(panel.search.textEditor, KeyEvent.VK_PAGE_DOWN)
+        press(panel.search.textEditor, KeyEvent.VK_PAGE_DOWN)
+        assertEquals(panel.table.rowCount - 1, panel.table.selectedRow)
+        assertSelectionVisible(panel.table)
+
+        press(panel.search.textEditor, KeyEvent.VK_PAGE_UP)
+        press(panel.search.textEditor, KeyEvent.VK_PAGE_UP)
+        assertEquals(0, panel.table.selectedRow)
+    }
+
+    fun testArrowKeysDoNothingWhenNoRowMatches() {
+        val panel = panel()
+        panel.search.text = "no such item"
+
+        press(panel.search.textEditor, KeyEvent.VK_UP)
+        press(panel.search.textEditor, KeyEvent.VK_PAGE_DOWN)
+
+        assertEquals(-1, panel.table.selectedRow)
+    }
+
+    fun testArrowKeysOnTheTableStayOnTheShownRows() {
+        val table = panel().also { it.search.text = "mail" }.table
+
+        table.actionMap["selectNextRow"].actionPerformed(ActionEvent(table, ActionEvent.ACTION_PERFORMED, ""))
+
+        assertEquals(0, table.selectedRow)
     }
 
     fun testDoubleClickOnARowPicksIt() {
@@ -118,13 +201,21 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
         assertTrue("row ${table.selectedRow} is off screen", table.visibleRect.contains(cell))
     }
 
-    private fun doubleClick(table: JTable, y: Int) {
+    private fun press(on: JComponent, key: Int) {
+        val shortcut = CustomShortcutSet(key).shortcuts.single()
+        val action = ActionUtil.getActions(on).single { shortcut in it.shortcutSet.shortcuts }
+        action.actionPerformed(TestActionEvent.createTestEvent(action))
+    }
+
+    private fun doubleClick(table: JTable, y: Int) = click(table, y, times = 2)
+
+    private fun click(table: JTable, y: Int, times: Int) {
         // Swing's look-and-feel handler throws HeadlessException on a row press, and CI is headless.
         table.mouseListeners
             .filter { it.javaClass.name.startsWith("javax.swing.plaf") }
             .forEach(table::removeMouseListener)
         val at = System.currentTimeMillis()
-        for (clicks in 1..2) {
+        for (clicks in 1..times) {
             for (id in listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED)) {
                 table.dispatchEvent(MouseEvent(table, id, at, 0, 5, y, clicks, false, MouseEvent.BUTTON1))
             }

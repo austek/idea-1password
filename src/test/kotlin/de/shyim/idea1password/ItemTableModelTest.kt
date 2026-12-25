@@ -18,6 +18,13 @@ class ItemTableModelTest : BasePlatformTestCase() {
         assertEquals(listOf("Api/Private", "db/Private", "db/Work", "mail (old)/Work"), visible(""))
     }
 
+    fun testALowerCaseNameSortsBeforeALaterUpperCaseName() {
+        val mixed = listOf(VaultListItem("5", "Banana", "Work"), VaultListItem("6", "apple", "Work"))
+        val sorter = itemSorter(ItemTableModel(mixed))
+
+        assertEquals(1, sorter.convertRowIndexToModel(0))
+    }
+
     fun testSearchMatchesNameOrVaultIgnoringCase() {
         assertEquals(listOf("db/Private", "db/Work"), visible("DB"))
         assertEquals(listOf("db/Work", "mail (old)/Work"), visible("work"))
