@@ -41,7 +41,7 @@ dependencies {
         plugins(properties("platformPlugins").split(',').map(String::trim).filter(String::isNotEmpty))
 
         testFramework(TestFrameworkType.Platform)
-        // Only the tests use XML files.
+        // Only the tests need the XML module.
         testBundledPlugin("com.intellij.modules.xml")
     }
 }
@@ -114,7 +114,7 @@ intellijPlatform {
 changelog {
     version.set(properties("pluginVersion"))
     groups.set(emptyList())
-    // The plugin's defaults drop the brackets and add a date.
+    // Keeps the `[version]` headings of CHANGELOG.md. The default headings drop the brackets and add a date.
     header.set(version.map { "[$it]" })
     unreleasedTerm.set("[Unreleased]")
 }
@@ -149,5 +149,10 @@ tasks {
 
     publishPlugin {
         dependsOn("patchChangelog")
+    }
+
+    // The Plugin Verifier task alone checks neither the plugin structure nor the project configuration.
+    verifyPlugin {
+        dependsOn("verifyPluginStructure", "verifyPluginProjectConfiguration")
     }
 }
