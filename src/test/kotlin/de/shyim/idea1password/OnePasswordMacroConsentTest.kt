@@ -12,7 +12,9 @@ import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.util.ui.UIUtil
 import java.io.File
+import javax.swing.JButton
 
 /** Checks that [OnePasswordMacro] asks the user before it reads a secret. */
 class OnePasswordMacroConsentTest : BasePlatformTestCase() {
@@ -119,6 +121,37 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
 
         assertFalse(questions.first().contains(EVERY_PROJECT))
         assertTrue(questions.last().contains(EVERY_PROJECT))
+    }
+
+    fun testTheSettingsButtonForgetsTheAnswersOfThisProject() {
+        answer(ALLOW)
+        macro.expand(inProject, reference)
+
+        clickForgetButton()
+        macro.expand(inProject, reference)
+
+        assertEquals(2, questions.size)
+    }
+
+    fun testTheSettingsButtonForgetsTheAnswersWithoutAProject() {
+        answer(ALLOW)
+        macro.expand(DataContext.EMPTY_CONTEXT, reference)
+
+        clickForgetButton()
+        macro.expand(DataContext.EMPTY_CONTEXT, reference)
+
+        assertEquals(2, questions.size)
+    }
+
+    private fun clickForgetButton() {
+        val page = OnePasswordConfigurable(project)
+        try {
+            val button = UIUtil.findComponentOfType(page.createComponent(), JButton::class.java)
+            assertNotNull(button)
+            button!!.doClick()
+        } finally {
+            page.disposeUIResources()
+        }
     }
 
     fun testMarkupInAReferenceIsShownAsText() {

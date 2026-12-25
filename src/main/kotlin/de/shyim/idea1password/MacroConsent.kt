@@ -19,7 +19,7 @@ internal object MacroConsent {
      * Throws after a refusal, or when the caller cannot show a dialog.
      */
     fun require(project: Project?, reference: String) {
-        if (PropertiesComponent.getInstance().getBoolean(key(project, reference))) return
+        if (reference in allowed(project)) return
         if (!canAsk()) {
             tell(project, "macroConsentCannotAsk", reference)
             // A background read action retries for ever on a cancellation, so the launch may go on without the secret.
@@ -34,16 +34,19 @@ internal object MacroConsent {
     }
 
     fun allow(project: Project?, reference: String) {
-        PropertiesComponent.getInstance().setValue(key(project, reference), true)
+        PropertiesComponent.getInstance().setList(key(project), allowed(project) + reference)
     }
 
-    fun forget(project: Project?, reference: String) {
-        PropertiesComponent.getInstance().unsetValue(key(project, reference))
+    /** Forgets the answers for [project], or those given without a project. */
+    fun forget(project: Project?) {
+        PropertiesComponent.getInstance().setList(key(project), emptyList())
     }
+
+    private fun allowed(project: Project?): List<String> =
+        PropertiesComponent.getInstance().getList(key(project)).orEmpty()
 
     // Stored for the application: a cloned project can ship project files that hold answers.
-    private fun key(project: Project?, reference: String) =
-        "1password.macro.allowed.${project?.locationHash}.$reference"
+    private fun key(project: Project?) = "1password.macro.allowed.${project?.locationHash}"
 
     private fun canAsk(): Boolean {
         val application = ApplicationManager.getApplication()

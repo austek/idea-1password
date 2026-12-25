@@ -5,6 +5,7 @@
 ## [Unreleased]
 - Requires a 2026.3 or later IDE
 - The 1Password macro asks before it reads a secret reference for the first time
+- A "Forget Allowed Secrets" button in the settings withdraws those answers
 - The 1Password macro stays empty where the IDE expands macros without asking the user, such as Database Tools scripts
 - An unreadable 1Password CLI response no longer puts its content, which can include passwords, into the IDE log
 - The item and field lists show names that look like HTML as plain text
