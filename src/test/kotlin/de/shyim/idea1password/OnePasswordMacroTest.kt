@@ -6,7 +6,7 @@ import com.intellij.openapi.util.Computable
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.io.File
 
-/** Checks the value and the error of the macro when the platform expands it inside a read action. */
+/** Checks the value and the error of [OnePasswordMacro.expand] inside a read action. */
 class OnePasswordMacroTest : BasePlatformTestCase() {
     private lateinit var dir: File
 

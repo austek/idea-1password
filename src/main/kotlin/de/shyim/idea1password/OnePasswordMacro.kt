@@ -30,7 +30,7 @@ class OnePasswordMacro : Macro(), MacroWithParams {
     }
 
     // The platform expands macros inside a read action and reports an error if a process starts there.
-    // The wait ignores cancellation: a cancelled read action runs again and would start `op` again.
+    // Keep the wait non-cancellable: a cancelled read action runs again and would start `op` again.
     private fun readOffThread(project: Project?, reference: String): String {
         val read = ApplicationManager.getApplication().executeOnPooledThread<Result<String>> {
             runCatching { OPManager.readPath(project, reference) }
