@@ -119,6 +119,10 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
     }
 
     private fun doubleClick(table: JTable, y: Int) {
+        // Swing's look-and-feel handler throws HeadlessException on a row press, and CI is headless.
+        table.mouseListeners
+            .filter { it.javaClass.name.startsWith("javax.swing.plaf") }
+            .forEach(table::removeMouseListener)
         val at = System.currentTimeMillis()
         for (clicks in 1..2) {
             for (id in listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED)) {
