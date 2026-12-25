@@ -3,6 +3,7 @@
 # intellij-1password Changelog
 
 ## [Unreleased]
+- Requires a 2026.3 or later IDE
 - Fixed preview with resolved secrets and password generation with current 1Password CLI versions
 - The 1Password macro uses the configured account
 - Field lists show field labels, and fields without a reference are skipped. Repeated labels also show the section or field ID
