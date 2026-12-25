@@ -36,8 +36,7 @@ class OnePasswordMacro internal constructor(
 
     override fun expand(dataContext: DataContext, vararg args: String): String? {
         if (args.size != 1) return null
-        // It might be a bug but in the Java application run config,
-        // we get access to the Project from the "Program Args" but not from VM Options
+        // Java run configurations give no project for VM Options, so that answer counts for every project.
         val project = CommonDataKeys.PROJECT.getData(dataContext)
         MacroConsent.require(project, args[0])
         return readOffThread(project, args[0])
@@ -47,7 +46,7 @@ class OnePasswordMacro internal constructor(
 
     // A caller can hold a read action, and the platform reports an error if a process starts there.
     // Keep the wait non-cancellable: a cancelled read action runs again and would start `op` again.
-    // The caller stays blocked until `op` ends or times out, and the platform does not report it.
+    // The caller stays blocked until `op` ends or times out, and the platform does not report the block.
     private fun readOffThread(project: Project?, reference: String): String {
         val result = ApplicationManager.getApplication().executeOnPooledThread<Result<String>> {
             runCatching { read(project, reference) }

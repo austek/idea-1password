@@ -27,7 +27,7 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
     override fun tearDown() {
         try {
             OPManager.executable = "op"
-            MacroConsent.forget(project)
+            MacroConsent.forget()
             OnePasswordSettings.getInstance(project).loadState(OnePasswordState())
             dir.deleteRecursively()
         } finally {

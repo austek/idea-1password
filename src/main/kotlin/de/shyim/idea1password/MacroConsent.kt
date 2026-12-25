@@ -14,39 +14,41 @@ import com.intellij.openapi.util.text.StringUtil
 internal object MacroConsent {
     private const val DENY = 1
 
+    // Stored for the application: a cloned project can ship project files that hold answers.
+    private const val ALLOWED = "1password.macro.allowed"
+
     /**
      * Returns when [reference] may be read, asking the user if needed.
-     * Throws after a refusal, or when the caller cannot show a dialog.
+     * Throws [ProcessCanceledException] after a refusal.
+     * Throws [ExecutionCancelledException] when the caller cannot show a dialog.
      */
     fun require(project: Project?, reference: String) {
-        if (reference in allowed(project)) return
+        if (entry(project, reference) in allowed()) return
         if (!canAsk()) {
             tell(project, "macroConsentCannotAsk", reference)
-            // A background read action retries for ever on a cancellation, so the launch may go on without the secret.
+            // A background read action retries for ever on a ProcessCanceledException, so do not throw one here.
             throw ExecutionCancelledException()
         }
         if (!ask(project, reference)) {
             tell(project, "macroConsentRefused", reference)
-            // The platform starts the program anyway after an ExecutionCancelledException.
+            // A refusal must stop the launch, and the platform starts the program after an ExecutionCancelledException.
             throw ProcessCanceledException()
         }
         allow(project, reference)
     }
 
     fun allow(project: Project?, reference: String) {
-        PropertiesComponent.getInstance().setList(key(project), allowed(project) + reference)
+        PropertiesComponent.getInstance().setList(ALLOWED, allowed() + entry(project, reference))
     }
 
-    /** Forgets the answers for [project], or those given without a project. */
-    fun forget(project: Project?) {
-        PropertiesComponent.getInstance().setList(key(project), emptyList())
+    /** Forgets the answers of every project, and those given without a project. */
+    fun forget() {
+        PropertiesComponent.getInstance().setList(ALLOWED, emptyList())
     }
 
-    private fun allowed(project: Project?): List<String> =
-        PropertiesComponent.getInstance().getList(key(project)).orEmpty()
+    private fun allowed(): List<String> = PropertiesComponent.getInstance().getList(ALLOWED).orEmpty()
 
-    // Stored for the application: a cloned project can ship project files that hold answers.
-    private fun key(project: Project?) = "1password.macro.allowed.${project?.locationHash}"
+    private fun entry(project: Project?, reference: String) = "${project?.locationHash} $reference"
 
     private fun canAsk(): Boolean {
         val application = ApplicationManager.getApplication()

@@ -8,6 +8,7 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.testFramework.PlatformTestUtil
@@ -143,6 +144,29 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         assertEquals(2, questions.size)
     }
 
+    fun testTheSettingsButtonForgetsTheAnswersOfOtherProjects() {
+        val inOtherProject = SimpleDataContext.getProjectContext(ProjectManager.getInstance().defaultProject)
+        answer(ALLOW)
+        macro.expand(inOtherProject, reference)
+
+        clickForgetButton()
+        macro.expand(inOtherProject, reference)
+
+        assertEquals(2, questions.size)
+    }
+
+    fun testSaysThatTheProgramCanStartWithoutTheSecret() {
+        val shown = notifications()
+        val application = ApplicationManager.getApplication()
+
+        application.executeOnPooledThread {
+            runCatching { application.runReadAction<String?, Throwable> { macro.expand(inProject, reference) } }
+        }.get()
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        assertTrue(shown.single().content.contains("can start without it"))
+    }
+
     private fun clickForgetButton() {
         val page = OnePasswordConfigurable(project)
         try {
@@ -171,7 +195,7 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
                 .exceptionOrNull()
         }.get()
 
-        // A ProcessCanceledException here would make a non-blocking read action retry for ever.
+        // A ProcessCanceledException here would make a background read action retry for ever.
         assertTrue(failure is Macro.ExecutionCancelledException)
         assertEmpty(questions)
         assertEmpty(reads)
