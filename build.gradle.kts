@@ -49,7 +49,7 @@ dependencies {
     }
 }
 
-// Set the JVM language level used to compile sources and generate files - Java 25 is required since 2026.3
+// Set the JVM language level used to compile sources and generate files - Java 25 is required since 2026.2
 kotlin {
     jvmToolchain {
         languageVersion.set(JavaLanguageVersion.of(25))
@@ -160,7 +160,7 @@ tasks {
     }
 
     publishPlugin {
-        dependsOn("patchChangelog")
+        dependsOn("patchChangelog", "verifyPluginStructure")
     }
 
     // `verifyPlugin` does not run these two tasks by itself.

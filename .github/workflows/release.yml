@@ -46,6 +46,17 @@ jobs:
           echo "$CHANGELOG" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
+      # `signPlugin` is skipped without these, and `publishPlugin` would upload an unsigned archive
+      - name: Check Signing Secrets
+        env:
+          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+        run: |
+          if [ -z "$CERTIFICATE_CHAIN" ] || [ -z "$PRIVATE_KEY" ]; then
+            echo "::error::CERTIFICATE_CHAIN and PRIVATE_KEY must be set"
+            exit 1
+          fi
+
       # Update Unreleased section with the current release note
       - name: Patch Changelog
         if: ${{ steps.properties.outputs.changelog != '' }}
@@ -53,6 +64,14 @@ jobs:
           CHANGELOG: ${{ steps.properties.outputs.changelog }}
         run: |
           ./gradlew patchChangelog --release-note="$CHANGELOG"
+
+          # The Changelog plugin silently drops some text, so look for each line in the new version section.
+          printf '%s\n' "$CHANGELOG" | tr -d '\r' \
+            | sed -E -e '/^[[:space:]]*#/d' -e 's/^[[:space:]]*([-*+][[:space:]]+)?//' -e 's/[[:space:]]+$//' -e '/^$/d' \
+            | while IFS= read -r line; do
+                awk '/^## /{section++} section==2' CHANGELOG.md | grep -qF -- "$line" \
+                  || { echo "::error::patchChangelog dropped: $line"; exit 1; }
+              done
 
       # Publish the plugin to the Marketplace
       - name: Publish Plugin
@@ -78,6 +97,11 @@ jobs:
           VERSION="${{ github.event.release.tag_name }}"
           BRANCH="changelog-update-$VERSION"
           LABEL="release changelog"
+
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "CHANGELOG.md is unchanged"
+            exit 0
+          fi
 
           git config user.email "action@github.com"
           git config user.name "GitHub Action"

@@ -18,3 +18,4 @@ IntelliJ plugin written in Kotlin that drives the 1Password CLI (`op`). Contribu
 - Tests never call the real `op`. Never put a real secret or `op://` value of a real vault into a test or a log.
 - A user-visible change gets a line under `[Unreleased]` in `CHANGELOG.md`.
 - Never edit a test to make it pass.
+- This fork tracks `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json` on purpose (waiver, 2026-12-25). Leave them out of pull requests to `shyim/idea-1password`.

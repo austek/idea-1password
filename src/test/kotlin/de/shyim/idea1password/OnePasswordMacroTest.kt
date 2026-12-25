@@ -2,9 +2,14 @@ package de.shyim.idea1password
 
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.util.Computable
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.util.concurrency.AppExecutorUtil
 import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Checks the value and the error of [OnePasswordMacro.expand] inside a read action. */
 class OnePasswordMacroTest : BasePlatformTestCase() {
@@ -62,6 +67,26 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
             "ARGV: [read] [-n] [op://v/i/f]\nOP_ACCOUNT=work\nSTDIN:\n",
             dir.resolve("calls.log").readText(),
         )
+    }
+
+    fun testReadsOnceWhenAWriteActionWaits() {
+        val reads = AtomicInteger()
+        val macro = macroWithAWaitingWrite(reads)
+        val expand = Callable { macro.expand(SimpleDataContext.getProjectContext(project), "op://v/i/f") }
+
+        val value = ReadAction.nonBlocking(expand).submit(AppExecutorUtil.getAppExecutorService())
+
+        assertEquals("value", PlatformTestUtil.waitForFuture(value, 10_000))
+        assertEquals(1, reads.get())
+    }
+
+    private fun macroWithAWaitingWrite(reads: AtomicInteger) = OnePasswordMacro { _, _ ->
+        if (reads.incrementAndGet() == 1) {
+            val application = ApplicationManager.getApplication()
+            application.invokeLater { application.runWriteAction {} }
+            Thread.sleep(1000)
+        }
+        "value"
     }
 
     private fun expandInReadAction(macro: OnePasswordMacro = OnePasswordMacro()): Result<String?> {
