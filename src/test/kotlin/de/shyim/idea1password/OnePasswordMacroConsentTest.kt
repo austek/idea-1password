@@ -1,0 +1,214 @@
+package de.shyim.idea1password
+
+import com.intellij.ide.macro.Macro
+import com.intellij.ide.macro.MacroManager
+import com.intellij.notification.Notification
+import com.intellij.notification.Notifications
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.io.File
+
+/** Checks that [OnePasswordMacro] asks the user before it reads a secret. */
+class OnePasswordMacroConsentTest : BasePlatformTestCase() {
+    private val questions = mutableListOf<String>()
+    private val reads = mutableListOf<String>()
+    private val macro = OnePasswordMacro { _, reference ->
+        reads.add(reference)
+        "value"
+    }
+
+    // The answers outlive a test, so each test reads its own reference.
+    private val reference get() = "op://v/i/$name"
+    private val inProject get() = SimpleDataContext.getProjectContext(project)
+
+    override fun tearDown() {
+        try {
+            TestDialogManager.setTestDialog(TestDialog.DEFAULT)
+            OPManager.executable = "op"
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    fun testAsksBeforeTheFirstRead() {
+        answer(ALLOW)
+
+        assertEquals("value", macro.expand(inProject, reference))
+
+        assertEquals(1, questions.size)
+        assertTrue(questions.single().contains(reference))
+        assertEquals(listOf(reference), reads)
+    }
+
+    fun testDoesNotAskAgainForAnAllowedReference() {
+        answer(ALLOW)
+
+        macro.expand(inProject, reference)
+        macro.expand(inProject, reference)
+
+        assertEquals(1, questions.size)
+        assertEquals(2, reads.size)
+    }
+
+    fun testAsksAgainForAnotherReference() {
+        answer(ALLOW)
+
+        macro.expand(inProject, reference)
+        macro.expand(inProject, "$reference-other")
+
+        assertEquals(2, questions.size)
+    }
+
+    fun testARefusalStopsTheLaunchWithoutARead() {
+        answer(DENY)
+
+        val failure = runCatching { macro.expand(inProject, reference) }.exceptionOrNull()
+
+        assertTrue(failure is ProcessCanceledException)
+        assertEmpty(reads)
+    }
+
+    fun testARefusalIsNotRemembered() {
+        answer(DENY)
+
+        expandRefused(reference)
+        expandRefused(reference)
+
+        assertEquals(2, questions.size)
+    }
+
+    fun testARefusalTellsTheUser() {
+        val shown = notifications()
+        answer(DENY)
+
+        expandRefused(reference)
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        assertTrue(shown.single().content.contains(reference))
+    }
+
+    fun testOneAnswerWithoutAProjectCoversEveryLaterReadWithoutAProject() {
+        answer(ALLOW)
+
+        macro.expand(DataContext.EMPTY_CONTEXT, reference)
+        macro.expand(DataContext.EMPTY_CONTEXT, reference)
+
+        assertEquals(1, questions.size)
+    }
+
+    fun testAnAnswerForAProjectDoesNotCoverAReadWithoutAProject() {
+        answer(ALLOW)
+
+        macro.expand(inProject, reference)
+        macro.expand(DataContext.EMPTY_CONTEXT, reference)
+
+        assertEquals(2, questions.size)
+    }
+
+    fun testSaysWhenTheAnswerCoversEveryProject() {
+        answer(ALLOW)
+
+        macro.expand(inProject, reference)
+        macro.expand(DataContext.EMPTY_CONTEXT, reference)
+
+        assertFalse(questions.first().contains(EVERY_PROJECT))
+        assertTrue(questions.last().contains(EVERY_PROJECT))
+    }
+
+    fun testMarkupInAReferenceIsShownAsText() {
+        answer(DENY)
+
+        expandRefused("op://v/<b>i</b>/f")
+
+        assertTrue(questions.single().contains("op://v/&lt;b&gt;i&lt;/b&gt;/f"))
+    }
+
+    fun testABackgroundReadActionCannotAskAndDoesNotRead() {
+        answer(ALLOW)
+        val application = ApplicationManager.getApplication()
+
+        val failure = application.executeOnPooledThread<Throwable?> {
+            runCatching { application.runReadAction<String?, Throwable> { macro.expand(inProject, reference) } }
+                .exceptionOrNull()
+        }.get()
+
+        // A ProcessCanceledException here would make a non-blocking read action retry for ever.
+        assertTrue(failure is Macro.ExecutionCancelledException)
+        assertEmpty(questions)
+        assertEmpty(reads)
+    }
+
+    fun testThePlatformExpandsTheMacroSyntax() {
+        useFakeOp()
+        answer(ALLOW)
+
+        val expanded = MacroManager.getInstance()
+            .expandMacrosInString("-p \$1Password($reference)\$ -q", true, inProject)
+
+        assertEquals("-p secret-value -q", expanded)
+        assertEquals(1, questions.size)
+    }
+
+    fun testSilentExpansionNeitherAsksNorReads() {
+        useFakeOp()
+        answer(ALLOW)
+
+        val expanded = MacroManager.getInstance()
+            .expandSilentMacros("\$1Password($reference)\$", true, inProject)
+
+        assertFalse(expanded!!.contains("secret-value"))
+        assertEmpty(questions)
+    }
+
+    fun testTheMacroWithoutAReferenceReadsNothing() {
+        answer(ALLOW)
+
+        assertNull(macro.expandOccurence(inProject, "\$1Password\$"))
+
+        assertEmpty(questions)
+        assertEmpty(reads)
+    }
+
+    private fun expandRefused(reference: String) {
+        assertTrue(runCatching { macro.expand(inProject, reference) }.isFailure)
+    }
+
+    private fun answer(option: Int) {
+        TestDialogManager.setTestDialog { message ->
+            questions.add(message)
+            option
+        }
+    }
+
+    private fun notifications(): List<Notification> {
+        val shown = mutableListOf<Notification>()
+        project.messageBus.connect(testRootDisposable).subscribe(
+            Notifications.TOPIC,
+            object : Notifications {
+                override fun notify(notification: Notification) {
+                    shown.add(notification)
+                }
+            },
+        )
+        return shown
+    }
+
+    private fun useFakeOp() {
+        val dir = kotlin.io.path.createTempDirectory("fake-op").toFile().apply { deleteOnExit() }
+        val fake = File("src/test/testData/fake-op/op").copyTo(dir.resolve("op"))
+        fake.setExecutable(true)
+        OPManager.executable = fake.path
+    }
+
+    private companion object {
+        const val ALLOW = 0
+        const val DENY = 1
+        const val EVERY_PROJECT = "all projects"
+    }
+}

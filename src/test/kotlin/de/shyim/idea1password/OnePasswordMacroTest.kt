@@ -21,11 +21,13 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         val fake = File("src/test/testData/fake-op/op").copyTo(dir.resolve("op"))
         fake.setExecutable(true)
         OPManager.executable = fake.path
+        MacroConsent.allow(project, "op://v/i/f")
     }
 
     override fun tearDown() {
         try {
             OPManager.executable = "op"
+            MacroConsent.forget(project, "op://v/i/f")
             OnePasswordSettings.getInstance(project).loadState(OnePasswordState())
             dir.deleteRecursively()
         } finally {
