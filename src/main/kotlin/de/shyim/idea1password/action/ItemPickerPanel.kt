@@ -24,6 +24,7 @@ import javax.swing.event.DocumentEvent
 import javax.swing.table.DefaultTableCellRenderer
 
 private const val DEFAULT_WIDTH = 600
+private const val VISIBLE_ROWS = 15
 
 internal class ItemPickerPanel(
     items: List<VaultListItem>,
@@ -40,9 +41,12 @@ internal class ItemPickerPanel(
             override fun textChanged(e: DocumentEvent) = filter()
         })
         add(search, BorderLayout.NORTH)
-        add(JBScrollPane(table), BorderLayout.CENTER)
+        add(scrollPane(), BorderLayout.CENTER)
         selectFirstRow()
     }
+
+    // The table attaches its header only when shown, which is after the popup takes its size.
+    private fun scrollPane() = JBScrollPane(table).apply { setColumnHeaderView(table.tableHeader) }
 
     fun pickSelected() {
         val row = table.selectedRow
@@ -50,6 +54,7 @@ internal class ItemPickerPanel(
     }
 
     private fun setUpTable() {
+        table.visibleRowCount = VISIBLE_ROWS
         table.rowSorter = sorter
         table.selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
         table.emptyText.text = OnePassword.message("itemNoMatch")

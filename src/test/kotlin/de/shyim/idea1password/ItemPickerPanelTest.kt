@@ -45,6 +45,23 @@ class ItemPickerPanelTest : BasePlatformTestCase() {
         assertNull(label.getClientProperty(BasicHTML.propertyKey))
     }
 
+    fun testOpensWithRoomForTenRows() {
+        val panel = panel(*manyItems())
+
+        assertTrue(panel.preferredSize.height >= 10 * panel.table.rowHeight)
+    }
+
+    fun testHeightIncludesTheHeader() {
+        val panel = panel()
+        val content = panel.search.preferredSize.height +
+            panel.table.tableHeader.preferredSize.height +
+            panel.table.rowCount * panel.table.rowHeight
+
+        assertTrue(panel.preferredSize.height >= content)
+    }
+
+    private fun manyItems() = Array(20) { item("entry $it", "Private") }
+
     private fun panel(vararg extra: VaultListItem): ItemPickerPanel {
         val items = listOf(
             item("db", "Work"),
