@@ -9,7 +9,6 @@ import javax.swing.JLabel
 import javax.swing.JTable
 import javax.swing.plaf.basic.BasicHTML
 
-/** Checks what the item picker selects and how it renders names. */
 class ItemPickerPanelTest : BasePlatformTestCase() {
     private val picked = mutableListOf<VaultListItem>()
 

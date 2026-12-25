@@ -46,7 +46,7 @@ internal class ItemPickerPanel(
         selectFirstRow()
     }
 
-    // The table attaches its header only when shown, which is after the popup takes its size.
+    // JTable installs its header only in addNotify, which runs after the popup takes its size.
     private fun scrollPane() = JBScrollPane(table).apply { setColumnHeaderView(table.tableHeader) }
 
     fun pickSelected() {
