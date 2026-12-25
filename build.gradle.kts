@@ -147,6 +147,14 @@ tasks {
         gradleVersion = properties("gradleVersion")
     }
 
+    // Without link references, the Changelog plugin drops the brackets of released headings.
+    patchChangelog {
+        doLast {
+            val changelogFile = outputFile.get().asFile
+            changelogFile.writeText(changelogFile.readText().replace(Regex("(?m)^## (\\d\\S*)"), "## [$1]"))
+        }
+    }
+
     publishPlugin {
         dependsOn("patchChangelog")
     }
