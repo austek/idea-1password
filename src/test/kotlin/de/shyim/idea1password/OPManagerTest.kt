@@ -90,7 +90,7 @@ class OPManagerTest : BasePlatformTestCase() {
     }
 
     fun testItemRowsNameTheVault() {
-        assertEquals(listOf("db (Private)"), OPManager.listItemsInVault(project).map { it.rowText })
+        assertEquals(listOf("db" to "Private"), OPManager.listItemsInVault(project).map { it.title to it.vaultName })
     }
 
     fun testGetItemSendsTheAccount() {
