@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 - Requires a 2026.3 or later IDE
+- Fixed the IDE error that the 1Password macro raised in run configurations on 2026.3
 - Fixed preview with resolved secrets and password generation with current 1Password CLI versions
 - The 1Password macro uses the configured account
 - Field lists show field labels, and fields without a reference are skipped. Repeated labels also show the section or field ID
