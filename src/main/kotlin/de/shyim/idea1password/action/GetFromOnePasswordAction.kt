@@ -31,25 +31,9 @@ class GetFromOnePasswordAction: DumbAwareAction("Get from 1Password", "", OnePas
             override fun run(indicator: ProgressIndicator) {
                 try {
                     val items = OPManager.listItemsInVault(project)
-                    val popupList = JBList(items)
-
-                    popupList.cellRenderer = itemRenderer(VaultListItem::class.java) { it.rowText }
-
-                    val builder = PopupChooserBuilder(popupList)
-                        .setTitle("Select Item")
-                        .setFilteringEnabled {
-                            return@setFilteringEnabled (it as VaultListItem).rowText
-                        }
-
-                    builder.setItemChosenCallback { _ ->
-                        val vaultListItem = (builder.chooserComponent as JBList<VaultListItem>).selectedValue ?: return@setItemChosenCallback
-
-                        showVaultItemFields(vaultListItem, project, srcEditor)
-                    }
 
                     ApplicationManager.getApplication().invokeLater {
-                        builder.createPopup()
-                            .showInBestPositionFor(srcEditor)
+                        showItemPopup(project, srcEditor, items) { showVaultItemFields(it, project, srcEditor) }
                     }
                 } catch (e: CommandExecutionFailed) {
                     ApplicationManager.getApplication().invokeLater {
