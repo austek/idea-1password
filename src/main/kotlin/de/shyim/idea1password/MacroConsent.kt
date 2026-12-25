@@ -24,7 +24,7 @@ internal object MacroConsent {
      */
     fun require(project: Project?, reference: String): String {
         val account = account(project)
-        if (entry(project, account, reference) in allowed()) return account
+        if (isAllowed(project, reference, account)) return account
         request(project, account, reference)
         // The account can change while the dialog is open, and the new account needs its own answer.
         return if (account(project) == account) account else require(project, reference)
@@ -43,6 +43,9 @@ internal object MacroConsent {
         }
     }
 
+    fun isAllowed(project: Project?, reference: String, account: String): Boolean =
+        entry(project, account, reference) in allowed()
+
     fun allow(project: Project?, reference: String, account: String = account(project)) {
         PropertiesComponent.getInstance().setList(ALLOWED, allowed() + entry(project, account, reference))
     }
@@ -56,7 +59,10 @@ internal object MacroConsent {
 
     // Another account can hold another secret under the same reference.
     private fun entry(project: Project?, account: String, reference: String) =
-        listOf(project?.locationHash, account, reference).joinToString("\t")
+        listOf(project?.locationHash, account, reference).joinToString("\t") { escape(it.orEmpty()) }
+
+    // Keeps the separator out of a field, so that different fields never join into the same entry.
+    private fun escape(field: String) = field.replace("\\", "\\\\").replace("\t", "\\t")
 
     private fun account(project: Project?): String =
         project?.let { OnePasswordSettings.getInstance(it).getAccount() }.orEmpty()

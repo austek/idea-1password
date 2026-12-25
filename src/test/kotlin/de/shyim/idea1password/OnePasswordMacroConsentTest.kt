@@ -197,6 +197,42 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         assertTrue(questions.single().contains("work&lt;b&gt;"))
     }
 
+    fun testATabInAFieldDoesNotMatchAnotherAnswer() {
+        val settings = OnePasswordSettings.getInstance(project)
+        MacroConsent.allow(project, "x\t$reference", "work")
+        answer(ALLOW)
+
+        try {
+            settings.setAccount("work\tx")
+            macro.expand(inProject, reference)
+        } finally {
+            settings.setAccount("")
+        }
+
+        assertEquals(1, questions.size)
+    }
+
+    fun testAsksAgainWhenTheAnswerIsForgottenBeforeTheRead() {
+        MacroConsent.allow(project, reference)
+        answer(DENY)
+
+        val failure = runCatching { macroThatForgetsAfterTheCheck().expand(inProject, reference) }.exceptionOrNull()
+
+        assertTrue(failure is ProcessCanceledException)
+        assertEquals(1, questions.size)
+        assertEmpty(reads)
+    }
+
+    private fun macroThatForgetsAfterTheCheck(): OnePasswordMacro {
+        var checks = 0
+        return OnePasswordMacro({ project, reference ->
+            MacroConsent.require(project, reference).also { if (checks++ == 0) MacroConsent.forget() }
+        }) { reference, _ ->
+            reads.add(reference)
+            "value"
+        }
+    }
+
     fun testTheQuestionNamesTheDefaultAccount() {
         answer(ALLOW)
 
@@ -321,7 +357,10 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
     private fun answerAllowAndThenForget() {
         TestDialogManager.setTestDialog { message ->
             questions.add(message)
-            ApplicationManager.getApplication().invokeLater({ MacroConsent.forget() }, ModalityState.any())
+            // Forgets once: the macro asks again if the Forget runs before its read.
+            if (questions.size == 1) {
+                ApplicationManager.getApplication().invokeLater({ MacroConsent.forget() }, ModalityState.any())
+            }
             ALLOW
         }
     }
