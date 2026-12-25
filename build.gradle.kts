@@ -159,6 +159,7 @@ tasks {
         }
     }
 
+    // A publish must carry the patched changelog and pass the structure check.
     publishPlugin {
         dependsOn("patchChangelog", "verifyPluginStructure")
     }

@@ -84,6 +84,7 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         if (reads.incrementAndGet() == 1) {
             val application = ApplicationManager.getApplication()
             application.invokeLater { application.runWriteAction {} }
+            // Keeps the first read running while the write action waits for the read lock.
             Thread.sleep(1000)
         }
         "value"

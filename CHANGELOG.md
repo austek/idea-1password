@@ -12,6 +12,7 @@
 - Fixed the item list failing with a few hundred items (updated `jettison` to 1.5.8)
 - The vault setting is empty by default and searches all vaults. A vault left at the old `Private` default moves to all vaults
 - Fixed the deprecated action update thread warning
+- Fixed the empty error message when an `op` call times out
 
 ## [0.0.10]
 - Fixed deprecations in newer versions
