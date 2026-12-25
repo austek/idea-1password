@@ -134,7 +134,7 @@ class OPManagerTest : BasePlatformTestCase() {
     fun testReadPathSendsTheAccount() {
         configure(account = "work")
 
-        assertEquals("secret-value", OPManager.readPath(project, "op://v/i/f"))
+        assertEquals("secret-value", OPManager.readPath("op://v/i/f", "work"))
 
         assertCall("ARGV: [read] [-n] [op://v/i/f]", "work")
     }
@@ -147,7 +147,7 @@ class OPManagerTest : BasePlatformTestCase() {
             { OPManager.listItemsInVault(project) },
             { OPManager.getItem(project, "i1") },
             { OPManager.generatePassword(project, "DB prod") },
-            { OPManager.readPath(project, "op://v/i/f") },
+            { OPManager.readPath("op://v/i/f", "") },
         )
 
         for (call in calls) {
@@ -166,7 +166,7 @@ class OPManagerTest : BasePlatformTestCase() {
             { OPManager.listItemsInVault(project) },
             { OPManager.getItem(project, "i1") },
             { OPManager.generatePassword(project, "DB prod") },
-            { OPManager.readPath(project, "op://v/i/f") },
+            { OPManager.readPath("op://v/i/f", "") },
         )
 
         for (call in calls) {

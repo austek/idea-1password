@@ -39,6 +39,11 @@ class OnePasswordConfigurable internal constructor(private val project: Project)
                 textField()
                     .bindText(settings::getAccount, settings::setAccount)
             }
+
+            row {
+                button("Forget Allowed Secrets") { MacroConsent.forget() }
+                    .comment("In every project, the macro asks again before it reads a secret.")
+            }
         }
         return panel
     }

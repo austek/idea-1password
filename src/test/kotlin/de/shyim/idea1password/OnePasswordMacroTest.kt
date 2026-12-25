@@ -21,11 +21,13 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         val fake = File("src/test/testData/fake-op/op").copyTo(dir.resolve("op"))
         fake.setExecutable(true)
         OPManager.executable = fake.path
+        MacroConsent.allow(project, "op://v/i/f")
     }
 
     override fun tearDown() {
         try {
             OPManager.executable = "op"
+            MacroConsent.forget()
             OnePasswordSettings.getInstance(project).loadState(OnePasswordState())
             dir.deleteRecursively()
         } finally {
@@ -46,6 +48,21 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         assertEquals("fake failure\n", failure?.message)
     }
 
+    fun testReadsWithTheApprovedAccountWhenTheSettingChangesBeforeTheRead() {
+        val settings = OnePasswordSettings.getInstance(project)
+        settings.setAccount("approved")
+        MacroConsent.allow(project, "op://v/i/f")
+
+        expandInReadAction(macroThatChangesTheAccountBeforeTheRead()).getOrThrow()
+
+        assertTrue(dir.resolve("calls.log").readText().contains("OP_ACCOUNT=approved\n"))
+    }
+
+    private fun macroThatChangesTheAccountBeforeTheRead() = OnePasswordMacro { reference, account ->
+        OnePasswordSettings.getInstance(project).setAccount("other-account")
+        OPManager.readPath(reference, account)
+    }
+
     fun testReadsOutsideTheReadAction() {
         var readAccess: Boolean? = null
         val macro = OnePasswordMacro { _, _ ->
@@ -60,6 +77,7 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
 
     fun testSendsTheReferenceAndTheAccount() {
         OnePasswordSettings.getInstance(project).loadState(OnePasswordState().apply { account = "work" })
+        MacroConsent.allow(project, "op://v/i/f")
 
         assertEquals("secret-value", expandInReadAction().getOrThrow())
 
