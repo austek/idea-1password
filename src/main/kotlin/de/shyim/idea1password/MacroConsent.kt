@@ -18,16 +18,16 @@ internal object MacroConsent {
     private const val ALLOWED = "1password.macro.allowed"
 
     /**
-     * Returns when [reference] may be read, asking the user if needed.
+     * Returns the account that [reference] may be read with, asking the user if needed.
      * Throws [ProcessCanceledException] after a refusal.
      * Throws [ExecutionCancelledException] when the caller cannot show a dialog.
      */
-    fun require(project: Project?, reference: String) {
+    fun require(project: Project?, reference: String): String {
         val account = account(project)
-        if (entry(project, account, reference) in allowed()) return
+        if (entry(project, account, reference) in allowed()) return account
         request(project, account, reference)
         // The account can change while the dialog is open, and the new account needs its own answer.
-        if (account(project) != account) require(project, reference)
+        return if (account(project) == account) account else require(project, reference)
     }
 
     private fun request(project: Project?, account: String, reference: String) {

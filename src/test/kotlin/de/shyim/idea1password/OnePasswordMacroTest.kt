@@ -48,6 +48,21 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         assertEquals("fake failure\n", failure?.message)
     }
 
+    fun testReadsWithTheApprovedAccountWhenTheSettingChangesBeforeTheRead() {
+        val settings = OnePasswordSettings.getInstance(project)
+        settings.setAccount("approved")
+        MacroConsent.allow(project, "op://v/i/f")
+
+        expandInReadAction(macroThatChangesTheAccountBeforeTheRead()).getOrThrow()
+
+        assertTrue(dir.resolve("calls.log").readText().contains("OP_ACCOUNT=approved\n"))
+    }
+
+    private fun macroThatChangesTheAccountBeforeTheRead() = OnePasswordMacro { reference, account ->
+        OnePasswordSettings.getInstance(project).setAccount("other-account")
+        OPManager.readPath(reference, account)
+    }
+
     fun testReadsOutsideTheReadAction() {
         var readAccess: Boolean? = null
         val macro = OnePasswordMacro { _, _ ->

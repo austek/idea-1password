@@ -5,12 +5,11 @@ import com.intellij.ide.macro.PromptingMacro
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 
 // A PromptingMacro is expanded outside a read action, so it can show the consent dialog.
 class OnePasswordMacro internal constructor(
-    private val read: (Project?, String) -> String,
+    private val read: (String, String) -> String,
 ) : PromptingMacro(), MacroWithParams {
     constructor() : this(OPManager::readPath)
 
@@ -36,10 +35,10 @@ class OnePasswordMacro internal constructor(
 
     override fun expand(dataContext: DataContext, vararg args: String): String? {
         if (args.size != 1) return null
-        // Java run configurations give no project for VM Options, so all calls without a project share one answer.
+        // Java run configurations give no project for VM Options, so calls without one share an answer per reference.
         val project = CommonDataKeys.PROJECT.getData(dataContext)
-        MacroConsent.require(project, args[0])
-        return readOffThread(project, args[0])
+        val account = MacroConsent.require(project, args[0])
+        return readOffThread(args[0], account)
     }
 
     override fun promptUser(context: DataContext, label: String?, defaultValue: String?): String? = null
@@ -47,9 +46,9 @@ class OnePasswordMacro internal constructor(
     // A caller can hold a read action, and the platform reports an error if a process starts there.
     // Keep the wait non-cancellable: a cancelled read action runs again and would start `op` again.
     // The caller stays blocked until `op` ends or times out, and the platform does not report the block.
-    private fun readOffThread(project: Project?, reference: String): String {
+    private fun readOffThread(reference: String, account: String): String {
         val result = ApplicationManager.getApplication().executeOnPooledThread<Result<String>> {
-            runCatching { read(project, reference) }
+            runCatching { read(reference, account) }
         }
         return result.get().getOrThrow()
     }

@@ -22,7 +22,7 @@ import javax.swing.JButton
 class OnePasswordMacroConsentTest : BasePlatformTestCase() {
     private val questions = mutableListOf<String>()
     private val reads = mutableListOf<String>()
-    private val macro = OnePasswordMacro { _, reference ->
+    private val macro = OnePasswordMacro { reference, _ ->
         reads.add(reference)
         "value"
     }
@@ -195,6 +195,14 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         }
 
         assertTrue(questions.single().contains("work&lt;b&gt;"))
+    }
+
+    fun testTheQuestionNamesTheDefaultAccount() {
+        answer(ALLOW)
+
+        macro.expand(inProject, reference)
+
+        assertTrue(questions.single().contains("the default account of the 1Password CLI"))
     }
 
     fun testAsksForTheNewAccountWhenItChangesWhileTheQuestionIsOpen() {

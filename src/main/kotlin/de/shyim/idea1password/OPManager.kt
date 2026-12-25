@@ -127,11 +127,9 @@ object OPManager {
         throw InvalidJSONResponseFromOP("Could not find reference in op command")
     }
 
-    fun readPath(project: Project?, reference: String): String {
+    fun readPath(reference: String, account: String): String {
         val commandLine = GeneralCommandLine(executable, "read", "-n", reference)
-        if (project != null) {
-            appendConfig(project, commandLine, false)
-        }
+        useAccount(commandLine, account)
         return run(commandLine)
     }
 
@@ -159,13 +157,17 @@ object OPManager {
     private fun appendConfig(project: Project, cmd: GeneralCommandLine, addVault: Boolean = true) {
         val settings = OnePasswordSettings.getInstance(project)
 
-        if (settings.getAccount().isNotEmpty()) {
-            cmd.withEnvironment("OP_ACCOUNT", settings.getAccount())
-        }
+        useAccount(cmd, settings.getAccount())
 
         if (addVault && settings.getVault().isNotEmpty()) {
             cmd.addParameter("--vault")
             cmd.addParameter(settings.getVault())
+        }
+    }
+
+    private fun useAccount(cmd: GeneralCommandLine, account: String) {
+        if (account.isNotEmpty()) {
+            cmd.withEnvironment("OP_ACCOUNT", account)
         }
     }
 }
