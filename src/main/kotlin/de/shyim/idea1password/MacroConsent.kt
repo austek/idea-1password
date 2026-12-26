@@ -12,7 +12,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.text.StringUtil
 
-/** Remembers which secret references the user lets the macro read. */
+/** Remembers which secret references the user lets the macro and run configurations read. */
 internal object MacroConsent {
     private const val DENY = 1
 

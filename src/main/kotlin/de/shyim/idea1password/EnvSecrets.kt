@@ -14,7 +14,7 @@ internal object EnvSecrets {
     private const val PREFIX = "\$1Password("
     private val MARKER = Regex("""\$1Password\((op://.+?)\)\$""")
 
-    /** Returns only the variables that held a marker. A failure is always [SecretUnavailable]. */
+    /** Returns only the variables that held a marker. A failure holds [SecretUnavailable]; other errors are thrown. */
     fun resolve(
         project: Project,
         env: Map<String, String>,
