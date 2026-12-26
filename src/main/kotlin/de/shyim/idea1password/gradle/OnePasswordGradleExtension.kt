@@ -25,19 +25,22 @@ class OnePasswordGradleExtension : GradleTaskManagerExtension {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: SecretUnavailable) {
-            stop(project, failure.message.orEmpty())
+            if (!failure.notified) warn(project, failure.message.orEmpty())
+            stop()
         } catch (failure: Throwable) {
             // The cause can hold anything, so only its class goes to the log.
             thisLogger().warn("Unexpected ${failure.javaClass.name}")
-            stop(project, OnePassword.message("envSecretFailed"))
+            warn(project, OnePassword.message("envSecretFailed"))
+            stop()
         }
 
-    // The platform logs and drops every other throwable of this hook, and the task would run.
-    private fun stop(project: Project, message: String): Nothing {
+    private fun warn(project: Project, message: String) {
         NotificationGroupManager.getInstance()
             .getNotificationGroup("1Password")
             .createNotification(message, NotificationType.WARNING)
             .notify(project)
-        throw ProcessCanceledException()
     }
+
+    // The platform logs and drops every other throwable of this hook, and the task would run.
+    private fun stop(): Nothing = throw ProcessCanceledException()
 }

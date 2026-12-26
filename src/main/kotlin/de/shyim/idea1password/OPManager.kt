@@ -145,7 +145,7 @@ object OPManager {
         val output = CapturingProcessHandler(commandLine).runProcess(timeoutMillis)
 
         if (output.isTimeout) {
-            throw CommandExecutionFailed("`op` did not finish within $timeoutMillis ms")
+            throw CommandTimedOut("`op` did not finish within $timeoutMillis ms")
         }
         if (output.exitCode != 0) {
             throw CommandExecutionFailed(output.stderr)
@@ -172,5 +172,6 @@ object OPManager {
     }
 }
 
-class CommandExecutionFailed(message: String) : Exception(message)
+open class CommandExecutionFailed(message: String) : Exception(message)
+class CommandTimedOut(message: String) : CommandExecutionFailed(message)
 class InvalidJSONResponseFromOP(message: String) : Exception(message)

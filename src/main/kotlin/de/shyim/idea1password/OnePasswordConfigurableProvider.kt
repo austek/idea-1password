@@ -42,7 +42,7 @@ class OnePasswordConfigurable internal constructor(private val project: Project)
 
             row {
                 button("Forget Allowed Secrets") { MacroConsent.forget() }
-                    .comment("In every project, the macro asks again before it reads a secret.")
+                    .comment("In every project, the plugin asks again before it reads a secret.")
             }
         }
         return panel

@@ -24,22 +24,28 @@ internal object MacroConsent {
      * Throws [ProcessCanceledException] after a refusal.
      * Throws [ExecutionCancelledException] when the caller cannot show a dialog.
      */
-    fun require(project: Project?, reference: String): String {
+    fun require(project: Project?, reference: String): String =
+        require(project, reference) { messageKey -> tell(project, messageKey, reference) }
+
+    /** Throws as [require] does, but shows no notification: the caller reports the failure. */
+    fun requireWithoutNotice(project: Project?, reference: String): String = require(project, reference) {}
+
+    private fun require(project: Project?, reference: String, notice: (String) -> Unit): String {
         val account = account(project)
         if (isAllowed(project, reference, account)) return account
-        request(project, account, reference)
+        request(project, account, reference, notice)
         // The account can change while the dialog is open, and the new account needs its own answer.
-        return if (account(project) == account) account else require(project, reference)
+        return if (account(project) == account) account else require(project, reference, notice)
     }
 
-    private fun request(project: Project?, account: String, reference: String) {
+    private fun request(project: Project?, account: String, reference: String, notice: (String) -> Unit) {
         if (!canAsk()) {
-            tell(project, "macroConsentCannotAsk", reference)
+            notice("macroConsentCannotAsk")
             // A background read action retries for ever on a ProcessCanceledException, so do not throw one here.
             throw ExecutionCancelledException()
         }
         if (!askAndRemember(project, account, reference)) {
-            tell(project, "macroConsentRefused", reference)
+            notice("macroConsentRefused")
             // A refusal must stop the launch, and the platform starts the program after an ExecutionCancelledException.
             throw ProcessCanceledException()
         }

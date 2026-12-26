@@ -2,10 +2,13 @@ package de.shyim.idea1password
 
 import com.intellij.notification.Notification
 import com.intellij.notification.Notifications
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import de.shyim.idea1password.gradle.OnePasswordGradleExtension
 import org.jetbrains.plugins.gradle.service.task.GradleTaskExecutionContext
@@ -14,6 +17,8 @@ import org.jetbrains.plugins.gradle.service.task.GradleTaskManagerExtension
 import org.jetbrains.plugins.gradle.settings.GradleExecutionSettings
 import java.io.File
 import java.lang.reflect.Proxy
+import java.util.concurrent.Callable
+import java.util.concurrent.CancellationException
 
 /** Checks that a Gradle task gets secrets in its environment variables. */
 class OnePasswordGradleExtensionTest : BasePlatformTestCase() {
@@ -80,12 +85,36 @@ class OnePasswordGradleExtensionTest : BasePlatformTestCase() {
 
         runCatching { OnePasswordGradleExtension().configureTasks(settings(), context()) }
 
-        assertTrue(shown.toString(), shown.any { "did not start" in it.content })
+        assertTrue(shown.toString(), shown.single().content.contains("did not start"))
     }
 
     fun testAnUnexpectedExceptionStopsTheTask() = assertStopsWithoutTheCause(IllegalStateException("boom-detail"))
 
     fun testAnUnexpectedErrorStopsTheTask() = assertStopsWithoutTheCause(AssertionError("boom-detail"))
+
+    fun testACancelledLaunchShowsNothing() {
+        TestDialogManager.setTestDialog { _ -> throw CancellationException() }
+        val shown = notifications()
+
+        val failure = runCatching { OnePasswordGradleExtension().configureTasks(settings(), context()) }
+
+        assertTrue(failure.toString(), failure.exceptionOrNull() is CancellationException)
+        assertEmpty(shown)
+    }
+
+    fun testARunThatCannotAskShowsOneNotification() {
+        val shown = notifications()
+        val work = Callable {
+            ReadAction.compute<Result<Unit>, Throwable> {
+                runCatching { OnePasswordGradleExtension().configureTasks(settings(), context()) }
+            }
+        }
+
+        val failure = PlatformTestUtil.waitForFuture(AppExecutorUtil.getAppExecutorService().submit(work), 30_000)
+
+        assertTrue(failure.toString(), failure.exceptionOrNull() is ProcessCanceledException)
+        assertEquals("Allow", shown.single().actions.single().templateText)
+    }
 
     private fun assertStopsWithoutTheCause(thrown: Throwable) {
         TestDialogManager.setTestDialog { _ -> throw thrown }

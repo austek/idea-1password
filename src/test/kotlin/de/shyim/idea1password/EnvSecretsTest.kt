@@ -1,10 +1,12 @@
 package de.shyim.idea1password
 
+import com.intellij.ide.macro.Macro
 import com.intellij.notification.Notification
 import com.intellij.notification.Notifications
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.concurrency.AppExecutorUtil
@@ -89,6 +91,87 @@ class EnvSecretsTest : BasePlatformTestCase() {
         assertTrue(failure.toString(), failure is SecretUnavailable)
     }
 
+    fun testTheQuestionNamesThePlugin() {
+        resolve("A" to marker(reference))
+
+        assertFalse(questions.toString(), questions.single().contains("macro", ignoreCase = true))
+    }
+
+    fun testARefusalShowsNoNotificationOfItsOwn() {
+        answer(DENY)
+        val shown = notifications()
+
+        EnvSecrets.resolve(project, mapOf("A" to marker(reference)))
+
+        assertEmpty(shown)
+    }
+
+    fun testALostChanceToAskOffersAllow() {
+        val shown = notifications()
+        val reader = SecretReader({ _, _ -> throw Macro.ExecutionCancelledException() }) { _, _ -> "" }
+
+        EnvSecrets.resolve(project, mapOf("A" to marker(reference)), reader)
+
+        assertEquals("Allow", shown.single().actions.single().templateText)
+    }
+
+    fun testAMissingOpProgramSaysSo() {
+        OPManager.executable = "/nonexistent/op"
+
+        val failure = EnvSecrets.resolve(project, mapOf("A" to marker(reference))).exceptionOrNull()
+
+        assertTrue(failure!!.message, "could not be started" in failure.message!!)
+    }
+
+    fun testATimeoutSaysSo() {
+        val failure = resolveWithFailingOp(CommandTimedOut("slow")).exceptionOrNull()
+
+        assertTrue(failure!!.message, "did not answer in time" in failure.message!!)
+    }
+
+    fun testAFailedReadLogsOnlyTheFailureType() {
+        val warnings = mutableListOf<String>()
+
+        LoggedErrorProcessor.executeWith<Throwable>(
+            object : LoggedErrorProcessor() {
+                override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
+                    warnings.add("$message ${t?.message.orEmpty()}")
+                    return false
+                }
+            },
+        ) { resolveWithFailingOp(CommandExecutionFailed("stderr-detail")) }
+
+        assertTrue(warnings.toString(), warnings.any { "CommandExecutionFailed" in it })
+        assertFalse(warnings.toString(), warnings.any { "stderr-detail" in it })
+    }
+
+    fun testABrokenSecondVariableAsksNothing() {
+        resolve("A" to marker(reference), "B" to "\$1Password(x")
+
+        assertEmpty(questions)
+    }
+
+    fun testReadsAReferenceWithSpacesAndParentheses() {
+        val spaced = "op://My Vault/item (prod)/$name"
+
+        assertEquals("<$spaced>", resolve("A" to marker(spaced)).getOrThrow()["A"])
+    }
+
+    fun testEscapesMarkupInAMessage() {
+        answer(DENY)
+
+        val failure = resolve("A" to marker("$reference<b>")).exceptionOrNull()
+
+        assertTrue(failure!!.message, "&lt;b&gt;" in failure.message!!)
+    }
+
+    private fun resolveWithFailingOp(failure: Exception) =
+        EnvSecrets.resolve(
+            project,
+            mapOf("A" to marker(reference)),
+            SecretReader(MacroConsent::require) { _, _ -> throw failure },
+        )
+
     fun testInAReadActionOffTheUiThreadOffersAllow() {
         val shown = notifications()
 
@@ -104,6 +187,20 @@ class EnvSecretsTest : BasePlatformTestCase() {
         PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
 
         assertTrue(MacroConsent.isAllowed(project, reference, ""))
+        assertEquals("<$reference>", resolveInAReadActionOffTheUiThread().getOrThrow()["A"])
+    }
+
+    fun testADenyAfterTheAllowButtonAllowsNothing() {
+        val shown = notifications()
+        resolveInAReadActionOffTheUiThread()
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+        answer(DENY)
+
+        Notification.fire(shown.single(), shown.single().actions.single(), null)
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        assertEquals(1, questions.size)
+        assertFalse(MacroConsent.isAllowed(project, reference, ""))
     }
 
     private fun resolveInAReadActionOffTheUiThread(): Result<Map<String, String>> {

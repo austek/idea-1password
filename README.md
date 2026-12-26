@@ -25,6 +25,7 @@
   The plugin asks before it reads a secret for the first time. One Allow for a secret covers every run configuration of the project, so check them before you run them.
   If you do not allow the secret, or 1Password cannot read it, the run does not start.
   Programs of your user account can read environment variables. The Gradle daemon can keep the value after the run.
+  With debug logging on for `GeneralCommandLine`, the IDE writes the environment variables of a launch to `idea.log`.
   A Gradle build script that reads the variable during configuration can store it in the configuration cache.
   Test runs with the IntelliJ test runner cannot show the question. Use the Allow button in the notification, then run the test again.
 <!-- Plugin description end -->
