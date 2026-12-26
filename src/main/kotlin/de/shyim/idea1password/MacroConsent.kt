@@ -2,6 +2,8 @@ package de.shyim.idea1password
 
 import com.intellij.ide.macro.Macro.ExecutionCancelledException
 import com.intellij.ide.util.PropertiesComponent
+import com.intellij.notification.Notification
+import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
@@ -67,7 +69,7 @@ internal object MacroConsent {
     private fun account(project: Project?): String =
         project?.let { OnePasswordSettings.getInstance(it).getAccount() }.orEmpty()
 
-    private fun canAsk(): Boolean {
+    fun canAsk(): Boolean {
         val application = ApplicationManager.getApplication()
         return application.isDispatchThread || !application.isReadAccessAllowed
     }
@@ -101,13 +103,31 @@ internal object MacroConsent {
         if (account.isEmpty()) OnePassword.message("macroConsentDefaultAccount")
         else OnePassword.message("macroConsentNamedAccount", StringUtil.escapeXmlEntities(account))
 
+    /** Offers to ask for [reference] later, for a launch that cannot show the question itself. */
+    fun tellCannotAsk(project: Project, reference: String) {
+        val allow = NotificationAction.createSimpleExpiring(OnePassword.message("macroConsentAllow")) {
+            askLater(project, reference)
+        }
+        notification("envSecretCannotAsk", reference).addAction(allow).notify(project)
+    }
+
+    private fun askLater(project: Project, reference: String) {
+        try {
+            require(project, reference)
+        } catch (_: ProcessCanceledException) {
+            // A refusal is an answer, and require has already told the user.
+        }
+    }
+
     private fun tell(project: Project?, messageKey: String, reference: String) {
+        notification(messageKey, reference).notify(project)
+    }
+
+    private fun notification(messageKey: String, reference: String): Notification =
         NotificationGroupManager.getInstance()
             .getNotificationGroup("1Password")
             .createNotification(
                 OnePassword.message(messageKey, StringUtil.escapeXmlEntities(reference)),
                 NotificationType.WARNING,
             )
-            .notify(project)
-    }
 }
