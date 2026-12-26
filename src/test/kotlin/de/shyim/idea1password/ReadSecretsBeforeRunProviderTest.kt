@@ -1,0 +1,185 @@
+package de.shyim.idea1password
+
+import com.intellij.execution.BeforeRunTask
+import com.intellij.execution.application.ApplicationConfiguration
+import com.intellij.execution.application.ApplicationConfigurationType
+import com.intellij.execution.configurations.JavaParameters
+import com.intellij.execution.configurations.RunConfiguration
+import com.intellij.execution.configurations.WrappingRunConfiguration
+import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.impl.RunManagerImpl
+import com.intellij.execution.runners.ExecutionEnvironmentBuilder
+import com.intellij.notification.Notification
+import com.intellij.notification.Notifications
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import de.shyim.idea1password.run.OnePasswordRunExtension
+import de.shyim.idea1password.run.PreparedSecrets
+import de.shyim.idea1password.run.ReadSecretsBeforeRunProvider
+import de.shyim.idea1password.run.ReadSecretsTask
+import java.io.File
+
+/** Checks the before-launch step that reads secrets ahead of a test run. */
+class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
+    private lateinit var dir: File
+    private val shown = mutableListOf<Notification>()
+
+    private val reference get() = "op://v/i/$name"
+    private val marker get() = "\$1Password($reference)\$"
+    private val marked get() = mapOf("SECRET" to marker)
+
+    override fun setUp() {
+        super.setUp()
+        dir = kotlin.io.path.createTempDirectory("fake-op").toFile()
+        val fake = File("src/test/testData/fake-op/op").copyTo(dir.resolve("op"))
+        fake.setExecutable(true)
+        OPManager.executable = fake.path
+        answer(ALLOW)
+        listen()
+    }
+
+    override fun tearDown() {
+        try {
+            TestDialogManager.setTestDialog(TestDialog.DEFAULT)
+            OPManager.executable = "op"
+            MacroConsent.forget()
+            dir.deleteRecursively()
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    fun testWithoutAMarkerTheStepSucceedsAndAsksNothing() {
+        var questions = 0
+        TestDialogManager.setTestDialog { _ -> ALLOW.also { questions++ } }
+        val configuration = configuration()
+        configuration.envs = mutableMapOf("PLAIN" to "value")
+
+        assertTrue(execute(configuration))
+
+        assertEquals(0, questions)
+    }
+
+    fun testTheStepPreparesTheSecret() {
+        val configuration = configuration()
+
+        assertTrue(execute(configuration))
+
+        assertEquals(mapOf("SECRET" to "secret-value"), PreparedSecrets.take(configuration, marked))
+    }
+
+    fun testARefusalStopsTheRunWithOneNotification() {
+        answer(DENY)
+        val configuration = configuration()
+
+        assertFalse(execute(configuration))
+
+        assertEquals(1, shown.size)
+        assertNull(PreparedSecrets.take(configuration, marked))
+    }
+
+    fun testAFailedReadClearsOlderValues() {
+        val configuration = configuration()
+        PreparedSecrets.put(configuration, marked, mapOf("SECRET" to "old"))
+        OPManager.executable = dir.resolve("missing").path
+
+        assertFalse(execute(configuration))
+
+        assertNull(PreparedSecrets.take(configuration, marked))
+    }
+
+    fun testAddToTwiceLeavesOneStep() {
+        val configuration = configuration()
+
+        ReadSecretsBeforeRunProvider.addTo(configuration)
+        ReadSecretsBeforeRunProvider.addTo(configuration)
+
+        assertEquals(1, steps(configuration).size)
+    }
+
+    fun testAddToEnablesADisabledStep() {
+        val configuration = configuration()
+        ReadSecretsBeforeRunProvider.addTo(configuration)
+        steps(configuration).single().isEnabled = false
+
+        ReadSecretsBeforeRunProvider.addTo(configuration)
+
+        assertTrue(steps(configuration).single().isEnabled)
+    }
+
+    fun testTheMissingStepNotificationOffersAddStep() {
+        val configuration = configuration()
+        val params = JavaParameters()
+        params.env = marked
+
+        offTheUiThread {
+            runReadAction {
+                runCatching { OnePasswordRunExtension().updateJavaParameters(configuration, params, null) }
+            }
+        }
+
+        val action = shown.single().actions.single()
+        assertEquals("Add step", action.templateText)
+        Notification.fire(shown.single(), action, null)
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+        assertEquals(1, steps(configuration).size)
+    }
+
+    fun testARerunWrapperPreparesTheSecretForItsPeer() {
+        val configuration = configuration()
+        val wrapper = object : WrappingRunConfiguration<ApplicationConfiguration>, RunConfiguration by configuration {
+            override fun getPeer() = configuration
+        }
+
+        assertTrue(execute(wrapper))
+
+        assertEquals(mapOf("SECRET" to "secret-value"), PreparedSecrets.take(configuration, marked))
+    }
+
+    private fun configuration(): ApplicationConfiguration {
+        val configuration = ApplicationConfiguration("run", project, ApplicationConfigurationType.getInstance())
+        configuration.envs = mutableMapOf("SECRET" to marker)
+        return configuration
+    }
+
+    private fun steps(configuration: RunConfiguration): List<BeforeRunTask<*>> =
+        RunManagerImpl.getInstanceImpl(project).getBeforeRunTasks(configuration).filterIsInstance<ReadSecretsTask>()
+
+    private fun execute(configuration: RunConfiguration): Boolean {
+        val executor = DefaultRunExecutor.getRunExecutorInstance()
+        val environment = ExecutionEnvironmentBuilder.create(executor, configuration()).build()
+        return offTheUiThread {
+            ReadSecretsBeforeRunProvider()
+                .executeTask(DataContext.EMPTY_CONTEXT, configuration, environment, ReadSecretsTask())
+        }
+    }
+
+    private fun <T> offTheUiThread(work: () -> T): T =
+        PlatformTestUtil.waitForFuture(ApplicationManager.getApplication().executeOnPooledThread(work), 30_000)
+
+    private fun listen() {
+        shown.clear()
+        project.messageBus.connect(testRootDisposable).subscribe(
+            Notifications.TOPIC,
+            object : Notifications {
+                override fun notify(notification: Notification) {
+                    shown.add(notification)
+                }
+            },
+        )
+    }
+
+    private fun answer(option: Int) {
+        TestDialogManager.setTestDialog { _ -> option }
+    }
+
+    private companion object {
+        const val ALLOW = 0
+        const val DENY = 1
+    }
+}
