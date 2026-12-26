@@ -25,25 +25,46 @@ internal object EnvSecrets {
     fun resolve(
         project: Project,
         env: Map<String, String>,
-        reader: SecretReader = SecretReader(MacroConsent::requireWithoutNotice, OPManager::readPath),
+        reader: SecretReader = defaultReader(),
     ): Result<Map<String, String>> =
+        attempt { replace(wellFormed(env)) { read(project, it, reader) } }
+
+    /** Returns the secret of each reference in [env]. It fails as [resolve] does. */
+    fun secrets(
+        project: Project,
+        env: Map<String, String>,
+        reader: SecretReader = defaultReader(),
+    ): Result<Map<String, String>> =
+        attempt { references(wellFormed(env)).associateWith { read(project, it, reader) } }
+
+    /** [marked] with its markers replaced from [secrets], or null when one cannot be replaced. Reads nothing. */
+    fun fill(marked: Map<String, String>, secrets: Map<String, String>): Map<String, String>? {
+        if (marked.values.any(::isBroken) || !secrets.keys.containsAll(references(marked))) return null
+        return replace(marked, secrets::getValue)
+    }
+
+    private fun defaultReader() = SecretReader(MacroConsent::requireWithoutNotice, OPManager::readPath)
+
+    private fun attempt(work: () -> Map<String, String>): Result<Map<String, String>> =
         try {
-            Result.success(replaceAll(project, marked(env), reader))
+            Result.success(work())
         } catch (failure: SecretUnavailable) {
             Result.failure(failure)
         }
 
-    private fun replaceAll(project: Project, marked: Map<String, String>, reader: SecretReader): Map<String, String> {
-        // Every value is checked first, so that a broken marker asks and reads nothing.
-        marked.forEach { (name, value) -> requireWellFormed(name, value) }
-        return marked.mapValues { (_, value) ->
-            MARKER.replace(value) { read(project, it.groupValues[1], reader) }
+    // Every value is checked first, so that a broken marker asks and reads nothing.
+    private fun wellFormed(env: Map<String, String>): Map<String, String> =
+        marked(env).onEach { (name, value) ->
+            if (isBroken(value)) throw unavailable("envSecretBadMarker", name)
         }
-    }
 
-    private fun requireWellFormed(name: String, value: String) {
-        if (PREFIX in MARKER.replace(value, "")) throw unavailable("envSecretBadMarker", name)
-    }
+    private fun isBroken(value: String) = PREFIX in MARKER.replace(value, "")
+
+    private fun references(marked: Map<String, String>): List<String> =
+        marked.values.flatMap { value -> MARKER.findAll(value).map { it.groupValues[1] } }.distinct()
+
+    private fun replace(marked: Map<String, String>, secret: (String) -> String): Map<String, String> =
+        marked.mapValues { (_, value) -> MARKER.replace(value) { secret(it.groupValues[1]) } }
 
     private fun read(project: Project, reference: String, reader: SecretReader): String {
         requireAllowedOrAskable(project, reference)

@@ -20,7 +20,8 @@ class OnePasswordRunExtension : RunConfigurationExtension() {
     ) {
         val marked = EnvSecrets.marked(params.env)
         if (marked.isEmpty()) return
-        val secrets = PreparedSecrets.take(configuration, marked) ?: readNow(configuration, marked)
+        val prepared = PreparedSecrets.take(configuration)?.let { EnvSecrets.fill(marked, it) }
+        val secrets = prepared ?: readNow(configuration, marked)
         // The old map belongs to the saved configuration, so it must keep its markers.
         params.env = params.env + secrets
     }

@@ -1,6 +1,7 @@
 package de.shyim.idea1password
 
 import com.intellij.execution.BeforeRunTask
+import com.intellij.execution.ExecutionManager
 import com.intellij.execution.application.ApplicationConfiguration
 import com.intellij.execution.application.ApplicationConfigurationType
 import com.intellij.execution.configurations.JavaParameters
@@ -8,6 +9,7 @@ import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.configurations.WrappingRunConfiguration
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.RunManagerImpl
+import com.intellij.execution.process.NopProcessHandler
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
 import com.intellij.notification.Notification
 import com.intellij.notification.Notifications
@@ -70,7 +72,7 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
 
         assertTrue(execute(configuration))
 
-        assertEquals(mapOf("SECRET" to "secret-value"), PreparedSecrets.take(configuration, marked))
+        assertEquals(mapOf(reference to "secret-value"), PreparedSecrets.take(configuration))
     }
 
     fun testARefusalStopsTheRunWithOneNotification() {
@@ -80,17 +82,17 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
         assertFalse(execute(configuration))
 
         assertEquals(1, shown.size)
-        assertNull(PreparedSecrets.take(configuration, marked))
+        assertNull(PreparedSecrets.take(configuration))
     }
 
     fun testAFailedReadClearsOlderValues() {
         val configuration = configuration()
-        PreparedSecrets.put(configuration, marked, mapOf("SECRET" to "old"))
+        PreparedSecrets.put(configuration, mapOf(reference to "old"))
         OPManager.executable = dir.resolve("missing").path
 
         assertFalse(execute(configuration))
 
-        assertNull(PreparedSecrets.take(configuration, marked))
+        assertNull(PreparedSecrets.take(configuration))
     }
 
     fun testAddToTwiceLeavesOneStep() {
@@ -132,13 +134,62 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
 
     fun testARerunWrapperPreparesTheSecretForItsPeer() {
         val configuration = configuration()
-        val wrapper = object : WrappingRunConfiguration<ApplicationConfiguration>, RunConfiguration by configuration {
+
+        assertTrue(execute(rerunOf(configuration)))
+
+        assertEquals(mapOf(reference to "secret-value"), PreparedSecrets.take(configuration))
+    }
+
+    fun testAMacroBesideTheMarkerStillGetsThePreparedSecret() {
+        val configuration = configuration()
+        configuration.envs = mutableMapOf("SECRET" to "\$HOME\$/x:$marker")
+        assertTrue(execute(configuration))
+
+        val launched = launch(configuration, "/home/me/x:$marker")
+
+        assertEquals("/home/me/x:secret-value", launched.getOrThrow())
+    }
+
+    fun testALaunchThatDoesNotStartDropsThePreparedSecret() {
+        val configuration = configuration()
+        assertTrue(execute(configuration))
+
+        executionEvents().processNotStarted("Run", environment(configuration))
+
+        assertTrue(launch(configuration, marker).isFailure)
+    }
+
+    fun testAStartedRerunDropsThePreparedSecretOfItsPeer() {
+        val configuration = configuration()
+        assertTrue(execute(configuration))
+
+        executionEvents().processStarted("Run", environment(rerunOf(configuration)), NopProcessHandler())
+
+        assertTrue(launch(configuration, marker).isFailure)
+    }
+
+    private fun executionEvents() = project.messageBus.syncPublisher(ExecutionManager.EXECUTION_TOPIC)
+
+    private fun environment(profile: RunConfiguration) =
+        ExecutionEnvironmentBuilder.create(DefaultRunExecutor.getRunExecutorInstance(), profile).build()
+
+    private fun rerunOf(configuration: ApplicationConfiguration): RunConfiguration =
+        object : WrappingRunConfiguration<ApplicationConfiguration>, RunConfiguration by configuration {
             override fun getPeer() = configuration
         }
 
-        assertTrue(execute(wrapper))
-
-        assertEquals(mapOf("SECRET" to "secret-value"), PreparedSecrets.take(configuration, marked))
+    /** Runs the extension under the read lock, as a test launch does. */
+    private fun launch(configuration: ApplicationConfiguration, value: String): Result<String?> {
+        val params = JavaParameters()
+        params.env = mapOf("SECRET" to value)
+        return offTheUiThread {
+            runReadAction {
+                runCatching {
+                    OnePasswordRunExtension().updateJavaParameters(configuration, params, null)
+                    params.env["SECRET"]
+                }
+            }
+        }
     }
 
     private fun configuration(): ApplicationConfiguration {

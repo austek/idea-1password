@@ -6,7 +6,6 @@ import com.intellij.execution.CommonProgramRunConfigurationParameters
 import com.intellij.execution.RunManagerEx
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.configurations.RunConfigurationBase
-import com.intellij.execution.configurations.WrappingRunConfiguration
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
@@ -42,8 +41,8 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
     }
 
     private fun prepare(target: RunConfigurationBase<*>, marked: Map<String, String>): Boolean =
-        EnvSecrets.resolve(target.project, marked)
-            .onSuccess { PreparedSecrets.put(target, marked, it) }
+        EnvSecrets.secrets(target.project, marked)
+            .onSuccess { PreparedSecrets.put(target, it) }
             .onFailure { tell(target.project, it) }
             .isSuccess
 
@@ -51,10 +50,6 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
         if ((failure as? SecretUnavailable)?.notified == true) return
         warning(failure.message.orEmpty()).notify(project)
     }
-
-    // A rerun of failed tests passes a wrapper that has no environment variables of its own.
-    private tailrec fun unwrap(configuration: RunConfiguration): RunConfiguration =
-        if (configuration is WrappingRunConfiguration<*>) unwrap(configuration.peer) else configuration
 
     companion object {
         val ID: Key<ReadSecretsTask> = Key.create("onepassword.readSecrets")

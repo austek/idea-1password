@@ -78,13 +78,13 @@ class OnePasswordRunExtensionTest : BasePlatformTestCase() {
     fun testPreparedValuesAreUsedUnderTheReadLock() {
         val params = markedParameters()
 
-        underReadLock(prepared(mapOf("SECRET" to marker)), params).getOrThrow()
+        underReadLock(prepared(reference), params).getOrThrow()
 
         assertEquals("ready", params.env["SECRET"])
     }
 
     fun testPreparedValuesAreTakenOnce() {
-        val configuration = prepared(mapOf("SECRET" to marker))
+        val configuration = prepared(reference)
         underReadLock(configuration, markedParameters()).getOrThrow()
 
         val second = underReadLock(configuration, markedParameters()).exceptionOrNull()
@@ -93,12 +93,12 @@ class OnePasswordRunExtensionTest : BasePlatformTestCase() {
     }
 
     fun testChangedMarkersIgnorePreparedValues() {
-        val configuration = prepared(mapOf("SECRET" to "\$1Password($reference-old)\$"))
+        val configuration = prepared("$reference-old")
 
         val failure = underReadLock(configuration, markedParameters()).exceptionOrNull()
 
         assertTrue(failure.toString(), failure is ExecutionException)
-        assertNull(PreparedSecrets.take(configuration, mapOf("SECRET" to "\$1Password($reference-old)\$")))
+        assertNull(PreparedSecrets.take(configuration))
     }
 
     fun testUnderTheReadLockNothingIsAsked() {
@@ -125,13 +125,12 @@ class OnePasswordRunExtensionTest : BasePlatformTestCase() {
     }
 
     fun testAMacroBesideTheMarkerNeverPassesTheMarkerOn() {
-        val configuration = prepared(mapOf("SECRET" to "\$PROJECT_DIR\$/$marker"))
         val params = JavaParameters()
         params.env = mapOf("SECRET" to "/home/project/$marker")
 
-        val result = underReadLock(configuration, params)
+        underReadLock(prepared(reference), params).getOrThrow()
 
-        assertTrue(result.toString(), result.exceptionOrNull() is ExecutionException)
+        assertEquals("/home/project/ready", params.env["SECRET"])
     }
 
     private fun markedParameters(): JavaParameters {
@@ -140,8 +139,8 @@ class OnePasswordRunExtensionTest : BasePlatformTestCase() {
         return params
     }
 
-    private fun prepared(marked: Map<String, String>) =
-        configuration().also { PreparedSecrets.put(it, marked, mapOf("SECRET" to "ready")) }
+    private fun prepared(preparedReference: String) =
+        configuration().also { PreparedSecrets.put(it, mapOf(preparedReference to "ready")) }
 
     private fun underReadLock(configuration: ApplicationConfiguration, params: JavaParameters) =
         ApplicationManager.getApplication().executeOnPooledThread<Result<Unit>> {
