@@ -21,8 +21,10 @@
 - Pass secrets as command line arguments into Run Configurations with macros. The macro asks before it reads a secret for the first time.
   Other programs on your computer can read command line arguments and VM options, and the run console can show them.
   Do not use the macro for secrets on a shared computer. Check a project's run configurations before you run them.
-- Use a secret in an environment variable of a Java or Kotlin run configuration, with the IDE or with Gradle: set the value to `$1Password(op://vault/item/field)$`. The secret is read at launch.
+- Use a secret in an environment variable of a Java, Kotlin or Gradle run configuration: set the value to `$1Password(op://vault/item/field)$`. The secret is read at launch.
+  The plugin asks before it reads a secret for the first time. One Allow for a secret covers every run configuration of the project, so check them before you run them.
+  If you do not allow the secret, or 1Password cannot read it, the run does not start.
   Programs of your user account can read environment variables. The Gradle daemon can keep the value after the run.
   A Gradle build script that reads the variable during configuration can store it in the configuration cache.
-  Test runs cannot show the question. Use the Allow button in the notification, then run the test again.
+  Test runs with the IntelliJ test runner cannot show the question. Use the Allow button in the notification, then run the test again.
 <!-- Plugin description end -->
