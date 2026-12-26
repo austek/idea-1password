@@ -5,7 +5,10 @@ import com.intellij.execution.RunConfigurationExtension
 import com.intellij.execution.configurations.JavaParameters
 import com.intellij.execution.configurations.RunConfigurationBase
 import com.intellij.execution.configurations.RunnerSettings
+import com.intellij.openapi.project.Project
 import de.shyim.idea1password.EnvSecrets
+import de.shyim.idea1password.MacroConsent
+import de.shyim.idea1password.OnePassword
 
 /** Puts 1Password secrets into the environment variables of a Java or Kotlin run. */
 class OnePasswordRunExtension : RunConfigurationExtension() {
@@ -16,9 +19,16 @@ class OnePasswordRunExtension : RunConfigurationExtension() {
         params: JavaParameters,
         runnerSettings: RunnerSettings?,
     ) {
-        val changed = EnvSecrets.resolve(configuration.project, params.env)
-            .getOrElse { throw ExecutionException(it.message) }
+        val marked = EnvSecrets.marked(params.env)
+        if (marked.isEmpty()) return
+        val secrets = PreparedSecrets.take(configuration, marked) ?: readNow(configuration.project, marked)
         // The old map belongs to the saved configuration, so it must keep its markers.
-        params.env = params.env + changed
+        params.env = params.env + secrets
+    }
+
+    private fun readNow(project: Project, marked: Map<String, String>): Map<String, String> {
+        // A test run holds the read lock here, and `op` must not run under it.
+        if (!MacroConsent.canAsk()) throw ExecutionException(OnePassword.message("envSecretNeedsStep"))
+        return EnvSecrets.resolve(project, marked).getOrElse { throw ExecutionException(it.message) }
     }
 }

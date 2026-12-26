@@ -18,6 +18,9 @@ internal object EnvSecrets {
     private const val PREFIX = "\$1Password("
     private val MARKER = Regex("""\$1Password\((op://(?:(?!\$1Password\().)+?)\)\$""")
 
+    /** The variables that hold a marker, well formed or not. */
+    fun marked(env: Map<String, String>): Map<String, String> = env.filterValues { PREFIX in it }
+
     /** Returns only the variables that held a marker. A failure holds [SecretUnavailable]; other errors are thrown. */
     fun resolve(
         project: Project,
@@ -25,7 +28,7 @@ internal object EnvSecrets {
         reader: SecretReader = SecretReader(MacroConsent::requireWithoutNotice, OPManager::readPath),
     ): Result<Map<String, String>> =
         try {
-            Result.success(replaceAll(project, env.filterValues { PREFIX in it }, reader))
+            Result.success(replaceAll(project, marked(env), reader))
         } catch (failure: SecretUnavailable) {
             Result.failure(failure)
         }

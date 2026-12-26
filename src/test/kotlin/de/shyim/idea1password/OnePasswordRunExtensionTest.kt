@@ -7,10 +7,13 @@ import com.intellij.execution.configurations.JavaCommandLineState
 import com.intellij.execution.configurations.JavaParameters
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import de.shyim.idea1password.run.OnePasswordRunExtension
+import de.shyim.idea1password.run.PreparedSecrets
 import java.io.File
 
 /** Checks that a Java run gets secrets in its environment variables. */
@@ -71,6 +74,81 @@ class OnePasswordRunExtensionTest : BasePlatformTestCase() {
         assertTrue(failure.toString(), failure is ExecutionException)
         assertEquals(env, params.env)
     }
+
+    fun testPreparedValuesAreUsedUnderTheReadLock() {
+        val params = markedParameters()
+
+        underReadLock(prepared(mapOf("SECRET" to marker)), params).getOrThrow()
+
+        assertEquals("ready", params.env["SECRET"])
+    }
+
+    fun testPreparedValuesAreTakenOnce() {
+        val configuration = prepared(mapOf("SECRET" to marker))
+        underReadLock(configuration, markedParameters()).getOrThrow()
+
+        val second = underReadLock(configuration, markedParameters()).exceptionOrNull()
+
+        assertTrue(second.toString(), second is ExecutionException)
+    }
+
+    fun testChangedMarkersIgnorePreparedValues() {
+        val configuration = prepared(mapOf("SECRET" to "\$1Password($reference-old)\$"))
+
+        val failure = underReadLock(configuration, markedParameters()).exceptionOrNull()
+
+        assertTrue(failure.toString(), failure is ExecutionException)
+        assertNull(PreparedSecrets.take(configuration, mapOf("SECRET" to "\$1Password($reference-old)\$")))
+    }
+
+    fun testUnderTheReadLockNothingIsAsked() {
+        var questions = 0
+        TestDialogManager.setTestDialog { _ -> ALLOW.also { questions++ } }
+
+        val beforeAllowing = underReadLock(configuration(), markedParameters()).exceptionOrNull()
+        assertEquals(0, questions)
+        parameters(configuration())
+        val afterAllowing = underReadLock(configuration(), markedParameters()).exceptionOrNull()
+
+        assertTrue(beforeAllowing.toString(), beforeAllowing is ExecutionException)
+        assertTrue(afterAllowing.toString(), afterAllowing is ExecutionException)
+        assertEquals(1, questions)
+    }
+
+    fun testNoMarkerUnderTheReadLockDoesNothing() {
+        val params = JavaParameters()
+        params.env = mapOf("PLAIN" to "value")
+
+        underReadLock(configuration(), params).getOrThrow()
+
+        assertEquals(mapOf("PLAIN" to "value"), params.env)
+    }
+
+    fun testAMacroBesideTheMarkerNeverPassesTheMarkerOn() {
+        val configuration = prepared(mapOf("SECRET" to "\$PROJECT_DIR\$/$marker"))
+        val params = JavaParameters()
+        params.env = mapOf("SECRET" to "/home/project/$marker")
+
+        val result = underReadLock(configuration, params)
+
+        assertTrue(result.toString(), result.exceptionOrNull() is ExecutionException)
+    }
+
+    private fun markedParameters(): JavaParameters {
+        val params = JavaParameters()
+        params.env = mapOf("SECRET" to marker)
+        return params
+    }
+
+    private fun prepared(marked: Map<String, String>) =
+        configuration().also { PreparedSecrets.put(it, marked, mapOf("SECRET" to "ready")) }
+
+    private fun underReadLock(configuration: ApplicationConfiguration, params: JavaParameters) =
+        ApplicationManager.getApplication().executeOnPooledThread<Result<Unit>> {
+            runReadAction {
+                runCatching { OnePasswordRunExtension().updateJavaParameters(configuration, params, null) }
+            }
+        }.get()
 
     private fun extend(params: JavaParameters) =
         OnePasswordRunExtension().updateJavaParameters(configuration(), params, null)
