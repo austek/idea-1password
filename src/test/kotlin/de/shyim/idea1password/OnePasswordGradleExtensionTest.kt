@@ -1,11 +1,15 @@
 package de.shyim.idea1password
 
-import com.intellij.openapi.externalSystem.model.ExternalSystemException
+import com.intellij.notification.Notification
+import com.intellij.notification.Notifications
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import de.shyim.idea1password.gradle.OnePasswordGradleExtension
 import org.jetbrains.plugins.gradle.service.task.GradleTaskExecutionContext
+import org.jetbrains.plugins.gradle.service.task.GradleTaskManager
 import org.jetbrains.plugins.gradle.service.task.GradleTaskManagerExtension
 import org.jetbrains.plugins.gradle.settings.GradleExecutionSettings
 import java.io.File
@@ -46,15 +50,50 @@ class OnePasswordGradleExtensionTest : BasePlatformTestCase() {
         assertEquals("secret-value", settings.env["SECRET"])
     }
 
+    // The platform caller drops every exception of a hook except a cancellation.
     fun testARefusalStopsTheTask() {
         answer(DENY)
         val settings = settings()
 
-        val failure = runCatching { OnePasswordGradleExtension().configureTasks(settings, context()) }
-            .exceptionOrNull()
+        val failure = runCatching { configureAsThePlatformDoes(settings) }.exceptionOrNull()
 
-        assertTrue(failure.toString(), failure is ExternalSystemException)
+        assertTrue(failure.toString(), failure is ProcessCanceledException)
         assertEquals(marker, settings.env["SECRET"])
+    }
+
+    // Other hooks fail on the fake context. The platform logs that and goes on, and so must the test.
+    private fun configureAsThePlatformDoes(settings: GradleExecutionSettings) =
+        LoggedErrorProcessor.executeWith<Throwable>(
+            object : LoggedErrorProcessor() {
+                override fun processError(
+                    category: String,
+                    message: String,
+                    details: Array<out String>,
+                    t: Throwable?,
+                ): Set<Action> = Action.NONE
+            },
+        ) { GradleTaskManager.configureTasks(settings, context()) }
+
+    fun testAStoppedTaskSaysWhy() {
+        answer(DENY)
+        val shown = notifications()
+
+        runCatching { OnePasswordGradleExtension().configureTasks(settings(), context()) }
+
+        assertTrue(shown.toString(), shown.any { "did not start" in it.content })
+    }
+
+    private fun notifications(): List<Notification> {
+        val shown = mutableListOf<Notification>()
+        project.messageBus.connect(testRootDisposable).subscribe(
+            Notifications.TOPIC,
+            object : Notifications {
+                override fun notify(notification: Notification) {
+                    shown.add(notification)
+                }
+            },
+        )
+        return shown
     }
 
     fun testIsRegistered() =
