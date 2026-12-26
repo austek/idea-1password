@@ -6,6 +6,7 @@
 - Requires a 2026.3 or later IDE
 - Environment variables of Java, Kotlin and Gradle run configurations can hold `$1Password(op://vault/item/field)$`, and the secret is read at launch
 - A run with such a variable does not start when you do not allow the secret or 1Password cannot read it
+- JUnit and TestNG runs with such a variable need the before-launch step "Read 1Password secrets", which the notification can add
 - The 1Password macro asks before it reads a secret reference for the first time, separately for each account setting, and names the account
 - An answer that the macro asks for without a project, such as for Java VM Options, counts for all projects
 - A "Forget Allowed Secrets" button in the settings withdraws the answers of all projects
