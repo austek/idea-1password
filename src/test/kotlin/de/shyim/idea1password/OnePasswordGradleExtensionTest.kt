@@ -83,6 +83,22 @@ class OnePasswordGradleExtensionTest : BasePlatformTestCase() {
         assertTrue(shown.toString(), shown.any { "did not start" in it.content })
     }
 
+    fun testAnUnexpectedExceptionStopsTheTask() = assertStopsWithoutTheCause(IllegalStateException("boom-detail"))
+
+    fun testAnUnexpectedErrorStopsTheTask() = assertStopsWithoutTheCause(AssertionError("boom-detail"))
+
+    private fun assertStopsWithoutTheCause(thrown: Throwable) {
+        TestDialogManager.setTestDialog { _ -> throw thrown }
+        val shown = notifications()
+
+        val failure = runCatching { configureAsThePlatformDoes(settings()) }.exceptionOrNull()
+
+        assertTrue(failure.toString(), failure is ProcessCanceledException)
+        assertNull(failure!!.cause)
+        assertTrue(shown.toString(), shown.any { "did not start" in it.content })
+        assertFalse(shown.toString(), shown.any { "boom-detail" in it.content })
+    }
+
     private fun notifications(): List<Notification> {
         val shown = mutableListOf<Notification>()
         project.messageBus.connect(testRootDisposable).subscribe(

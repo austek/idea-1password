@@ -71,7 +71,8 @@ class EnvSecretsTest : BasePlatformTestCase() {
     }
 
     fun testAnUnfinishedMarkerFails() {
-        for (broken in listOf("\$1Password($reference", "\$1Password()\$", "${marker(reference)} \$1Password(x")) {
+        val nested = "\$1Password($reference ${marker(reference)}"
+        for (broken in listOf("\$1Password($reference", "\$1Password()\$", "${marker(reference)} \$1Password(x", nested)) {
             val failure = resolve("A" to broken).exceptionOrNull()
 
             assertTrue(broken, failure is SecretUnavailable)

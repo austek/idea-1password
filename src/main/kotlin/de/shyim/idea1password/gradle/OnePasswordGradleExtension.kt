@@ -2,27 +2,42 @@ package de.shyim.idea1password.gradle
 
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
 import de.shyim.idea1password.EnvSecrets
+import de.shyim.idea1password.OnePassword
+import de.shyim.idea1password.SecretUnavailable
 import org.jetbrains.plugins.gradle.service.task.GradleTaskExecutionContext
 import org.jetbrains.plugins.gradle.service.task.GradleTaskManagerExtension
 import org.jetbrains.plugins.gradle.settings.GradleExecutionSettings
+import java.util.concurrent.CancellationException
 
 /** Puts 1Password secrets into the environment variables of a Gradle task. */
 class OnePasswordGradleExtension : GradleTaskManagerExtension {
     override fun configureTasks(settings: GradleExecutionSettings, context: GradleTaskExecutionContext) {
-        val changed = EnvSecrets.resolve(context.project, settings.env)
-            .getOrElse { stop(context.project, it) }
-        changed.forEach(settings::addEnvironmentVariable)
+        resolve(context.project, settings.env).forEach(settings::addEnvironmentVariable)
     }
 
-    // The platform logs and drops every other exception of this hook, and the task would run.
-    private fun stop(project: Project, failure: Throwable): Nothing {
+    private fun resolve(project: Project, env: Map<String, String>): Map<String, String> =
+        try {
+            EnvSecrets.resolve(project, env).getOrThrow()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: SecretUnavailable) {
+            stop(project, failure.message.orEmpty())
+        } catch (failure: Throwable) {
+            // The cause can hold anything, so only its class goes to the log.
+            thisLogger().warn("Unexpected ${failure.javaClass.name}")
+            stop(project, OnePassword.message("envSecretFailed"))
+        }
+
+    // The platform logs and drops every other throwable of this hook, and the task would run.
+    private fun stop(project: Project, message: String): Nothing {
         NotificationGroupManager.getInstance()
             .getNotificationGroup("1Password")
-            .createNotification(failure.message.orEmpty(), NotificationType.WARNING)
+            .createNotification(message, NotificationType.WARNING)
             .notify(project)
-        throw ProcessCanceledException(failure)
+        throw ProcessCanceledException()
     }
 }

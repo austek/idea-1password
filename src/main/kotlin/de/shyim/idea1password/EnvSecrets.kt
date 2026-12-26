@@ -12,7 +12,7 @@ internal class SecretUnavailable(message: String) : Exception(message)
 /** Replaces `$1Password(op://…)$` markers in environment variables. */
 internal object EnvSecrets {
     private const val PREFIX = "\$1Password("
-    private val MARKER = Regex("""\$1Password\((op://.+?)\)\$""")
+    private val MARKER = Regex("""\$1Password\((op://(?:(?!\$1Password\().)+?)\)\$""")
 
     /** Returns only the variables that held a marker. A failure holds [SecretUnavailable]; other errors are thrown. */
     fun resolve(
