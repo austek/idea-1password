@@ -360,6 +360,45 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         assertEmpty(reads)
     }
 
+    fun testAFailedReadStopsTheLaunchAndTellsTheUser() {
+        useFakeOp().resolve("fail").createNewFile()
+
+        assertLaunchStoppedWith("envSecretReadFailed")
+    }
+
+    fun testAMissingCliStopsTheLaunchAndTellsTheUser() {
+        OPManager.executable = "/nonexistent/op"
+
+        assertLaunchStoppedWith("envSecretOpNotStarted")
+    }
+
+    fun testAFailedReadThatCannotStopTheLaunchSaysSo() {
+        useFakeOp().resolve("fail").createNewFile()
+        MacroConsent.allow(project, reference)
+        val shown = notifications()
+        val application = ApplicationManager.getApplication()
+
+        val failure = application.executeOnPooledThread<Throwable?> {
+            runCatching { application.runReadAction<String?, Throwable> { OnePasswordMacro().expand(inProject, reference) } }
+                .exceptionOrNull()
+        }.get()
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        assertTrue(failure is Macro.ExecutionCancelledException)
+        assertEquals(OnePassword.message("macroReadFailedCannotStop", reference), shown.single().content)
+    }
+
+    private fun assertLaunchStoppedWith(messageKey: String) {
+        val shown = notifications()
+        answer(ALLOW)
+
+        val failure = runCatching { OnePasswordMacro().expand(inProject, reference) }.exceptionOrNull()
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        assertTrue(failure.toString(), failure is ProcessCanceledException)
+        assertEquals(OnePassword.message(messageKey, reference), shown.single().content)
+    }
+
     private fun expandRefused(reference: String) {
         assertTrue(runCatching { macro.expand(inProject, reference) }.isFailure)
     }

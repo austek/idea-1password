@@ -7,6 +7,7 @@ import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
@@ -110,6 +111,22 @@ internal object MacroConsent {
     private fun accountName(account: String): String =
         if (account.isEmpty()) OnePassword.message("macroConsentDefaultAccount")
         else OnePassword.message("macroConsentNamedAccount", StringUtil.escapeXmlEntities(account))
+
+    /**
+     * Reports that [reference] could not be read and stops the caller.
+     * Throws [ProcessCanceledException]. In a background read action, throws [ExecutionCancelledException],
+     * and the program can start.
+     */
+    fun stopAfterFailedRead(project: Project?, reference: String, failure: Exception): Nothing {
+        // Only the class is logged: the message can hold the raw error output of `op`.
+        thisLogger().warn("Could not read a secret: ${failure.javaClass.name}")
+        if (!canAsk()) {
+            tell(project, "macroReadFailedCannotStop", reference)
+            throw ExecutionCancelledException()
+        }
+        tell(project, readFailureKey(failure), reference)
+        throw ProcessCanceledException()
+    }
 
     /** Offers to ask for [reference] later, for a launch that cannot show the question itself. */
     fun tellCannotAsk(project: Project, reference: String) {

@@ -1,7 +1,16 @@
 package de.shyim.idea1password
 
+import com.intellij.execution.ExecutionException
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
+
+/** Returns the message key that tells the user why a read did not give a secret. */
+internal fun readFailureKey(failure: Exception): String =
+    when (failure) {
+        is CommandTimedOut -> "envSecretReadTimedOut"
+        is ExecutionException -> "envSecretOpNotStarted"
+        else -> "envSecretReadFailed"
+    }
 
 /** Reads a secret reference that the user allowed, outside any read action. */
 internal class SecretReader(
