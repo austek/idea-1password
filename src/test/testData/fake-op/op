@@ -70,6 +70,12 @@ case "$1 $2" in
                 {"id":"f","type":"STRING","label":"token (c)","reference":"op://v/i/f"}]}'
             exit 0
         fi
+        if [ "$3" = "paired" ]; then
+            printf '{"id":"paired","title":"db","fields":[
+                {"id":"a","type":"STRING","label":"user","section":{"id":"s1","label":"staging"},"reference":"op://v/i/s1/a"},
+                {"id":"b","type":"STRING","label":"user","reference":"op://v/i/b"}]}'
+            exit 0
+        fi
         printf '{"id":"i1","title":"db","fields":[
         {"id":"password","type":"CONCEALED","label":"password","reference":"op://Private/db/password"},
         {"id":"empty","type":"STRING","label":"empty"},
