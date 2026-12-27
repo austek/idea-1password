@@ -118,7 +118,16 @@ class OPManagerTest : BasePlatformTestCase() {
     fun testListItemsReadsAListOfSeveralHundredItems() {
         dir.resolve("many-items").createNewFile()
 
-        assertEquals(600, OPManager.listItemsInVault(project).size)
+        assertEquals((0 until 600).map { "i$it" }, OPManager.listItemsInVault(project).map { it.id })
+    }
+
+    fun testAnExitCodeOtherThanOneIsAFailure() {
+        dir.resolve("fail").writeText("6")
+
+        val error = runCatching { OPManager.readPath("op://v/i/f", "") }.exceptionOrNull()
+
+        assertTrue(error is CommandExecutionFailed)
+        assertEquals("fake failure\n", error?.message)
     }
 
     fun testGeneratePasswordPassesTheRecipeAndPipesNoInput() {
