@@ -27,7 +27,7 @@ internal object EnvSecrets {
         env: Map<String, String>,
         reader: SecretReader = defaultReader(),
     ): Result<Map<String, String>> =
-        attempt { replace(wellFormed(env)) { read(project, it, reader) } }
+        secrets(project, env, reader).map { replace(marked(env), it::getValue) }
 
     /** Returns the secret of each reference in [env]. It fails as [resolve] does. */
     fun secrets(
