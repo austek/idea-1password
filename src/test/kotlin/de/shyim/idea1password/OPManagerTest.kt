@@ -205,6 +205,22 @@ class OPManagerTest : BasePlatformTestCase() {
         }
     }
 
+    fun testWithoutAProjectOpUsesItsDefaults() {
+        configure(account = "work")
+
+        OPManager.listItemsInVault(null)
+
+        assertCall("ARGV: [item] [list] [--format] [json]", inheritedAccount)
+    }
+
+    fun testGetItemWithoutAProjectUsesTheDefaults() {
+        configure(account = "work")
+
+        OPManager.getItem(null, "i1")
+
+        assertCall("ARGV: [item] [get] [i1] [--format] [json]", inheritedAccount)
+    }
+
     // Non-default values prove that the settings reach the command.
     private fun configure(account: String, vault: String = "Team", recipe: String = "letters,digits,20") {
         val settings = OnePasswordSettings.getInstance(project)

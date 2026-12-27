@@ -23,7 +23,7 @@ object OPManager {
         return run(commandLine)
     }
 
-    fun listItemsInVault(project: Project): List<VaultListItem> {
+    fun listItemsInVault(project: Project?): List<VaultListItem> {
         val commandLine = GeneralCommandLine(executable, "item", "list", "--format", "json")
         appendConfig(project, commandLine)
 
@@ -50,7 +50,7 @@ object OPManager {
         return list
     }
 
-    fun getItem(project: Project, id: String): VaultItem {
+    fun getItem(project: Project?, id: String): VaultItem {
         val commandLine = GeneralCommandLine(executable, "item", "get", id, "--format", "json")
         appendConfig(project, commandLine)
 
@@ -161,8 +161,9 @@ object OPManager {
         return output.stdout
     }
 
-    private fun appendConfig(project: Project, cmd: GeneralCommandLine, addVault: Boolean = true) {
-        val settings = OnePasswordSettings.getInstance(project)
+    private fun appendConfig(project: Project?, cmd: GeneralCommandLine, addVault: Boolean = true) {
+        // Without a project, `op` picks its default account and searches every vault.
+        val settings = project?.let(OnePasswordSettings::getInstance) ?: return
 
         useAccount(cmd, settings.getAccount())
 
