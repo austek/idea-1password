@@ -4,12 +4,15 @@ import com.intellij.ide.macro.Macro
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.util.Computable
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.concurrency.AppExecutorUtil
 import java.io.File
 import java.util.concurrent.Callable
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Checks the value and the error of [OnePasswordMacro.expand] inside a read action. */
@@ -46,6 +49,7 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         val failure = expandInReadAction().exceptionOrNull()
 
         assertTrue(failure is Macro.ExecutionCancelledException)
+        assertTrue(dir.resolve("calls.log").readText().contains("[read] [-n] [op://v/i/f]"))
     }
 
     fun testReadsWithTheApprovedAccountWhenTheSettingChangesBeforeTheRead() {
@@ -89,23 +93,33 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
 
     fun testReadsOnceWhenAWriteActionWaits() {
         val reads = AtomicInteger()
-        val macro = macroWithAWaitingWrite(reads)
+        val writeWaited = AtomicBoolean()
+        val macro = macroWithAWaitingWrite(reads, writeWaited)
         val expand = Callable { macro.expand(SimpleDataContext.getProjectContext(project), "op://v/i/f") }
 
         val value = ReadAction.nonBlocking(expand).submit(AppExecutorUtil.getAppExecutorService())
 
         assertEquals("value", PlatformTestUtil.waitForFuture(value, 10_000))
         assertEquals(1, reads.get())
+        assertTrue("No write action waited during the read", writeWaited.get())
     }
 
-    private fun macroWithAWaitingWrite(reads: AtomicInteger) = OnePasswordMacro { _, _ ->
+    private fun macroWithAWaitingWrite(reads: AtomicInteger, writeWaited: AtomicBoolean) = OnePasswordMacro { _, _ ->
         if (reads.incrementAndGet() == 1) {
-            val application = ApplicationManager.getApplication()
+            val application = ApplicationManagerEx.getApplicationEx()
             application.invokeLater { application.runWriteAction {} }
-            // Keeps the first read running while the write action waits for the read lock.
-            Thread.sleep(1000)
+            writeWaited.set(waitUntil { application.isWriteActionPending })
+            giveACancellableWaitTimeToReadAgain()
         }
         "value"
+    }
+
+    private fun giveACancellableWaitTimeToReadAgain() = Thread.sleep(200)
+
+    private fun waitUntil(condition: () -> Boolean): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!condition() && System.nanoTime() < deadline) Thread.sleep(10)
+        return condition()
     }
 
     private fun expandInReadAction(macro: OnePasswordMacro = OnePasswordMacro()): Result<String?> {
