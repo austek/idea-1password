@@ -28,14 +28,16 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         "value"
     }
 
-    // The answers outlive a test, so each test reads its own reference.
     private val reference get() = "op://v/i/$name"
     private val inProject get() = SimpleDataContext.getProjectContext(project)
+    private var fakeOpDir: File? = null
 
     override fun tearDown() {
         try {
             TestDialogManager.setTestDialog(TestDialog.DEFAULT)
             OPManager.executable = "op"
+            MacroConsent.forget()
+            fakeOpDir?.deleteRecursively()
         } finally {
             super.tearDown()
         }
@@ -443,7 +445,7 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
     }
 
     private fun useFakeOp(): File {
-        val dir = kotlin.io.path.createTempDirectory("fake-op").toFile().apply { deleteOnExit() }
+        val dir = kotlin.io.path.createTempDirectory("fake-op").toFile().also { fakeOpDir = it }
         val fake = File("src/test/testData/fake-op/op").copyTo(dir.resolve("op"))
         fake.setExecutable(true)
         OPManager.executable = fake.path
