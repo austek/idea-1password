@@ -97,7 +97,7 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         expandRefused(reference)
         PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
 
-        assertTrue(shown.single().content.contains(reference))
+        assertEquals(OnePassword.message("macroConsentRefused", reference), shown.single().content)
     }
 
     fun testOneAnswerWithoutAProjectCoversEveryLaterReadWithoutAProject() {

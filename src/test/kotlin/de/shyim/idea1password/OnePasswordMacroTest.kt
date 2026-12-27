@@ -108,16 +108,16 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         if (reads.incrementAndGet() == 1) {
             val application = ApplicationManagerEx.getApplicationEx()
             application.invokeLater { application.runWriteAction {} }
-            writeWaited.set(waitUntil { application.isWriteActionPending })
-            giveACancellableWaitTimeToReadAgain()
+            writeWaited.set(waitUntil(seconds = 5) { application.isWriteActionPending })
+            giveACancellableWaitTimeToReadAgain(reads)
         }
         "value"
     }
 
-    private fun giveACancellableWaitTimeToReadAgain() = Thread.sleep(200)
+    private fun giveACancellableWaitTimeToReadAgain(reads: AtomicInteger) = waitUntil(seconds = 1) { reads.get() > 1 }
 
-    private fun waitUntil(condition: () -> Boolean): Boolean {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+    private fun waitUntil(seconds: Long, condition: () -> Boolean): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
         while (!condition() && System.nanoTime() < deadline) Thread.sleep(10)
         return condition()
     }
