@@ -169,6 +169,63 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
         assertTrue(launch(configuration, marker).isFailure)
     }
 
+    fun testAFailedLaunchKeepsTheSecretOfAnother() {
+        val configuration = configuration()
+        assertTrue(execute(configuration, FIRST))
+        OPManager.executable = dir.resolve("missing").path
+
+        assertFalse(execute(configuration, SECOND))
+        executionEvents().processNotStarted("Run", environment(configuration, SECOND))
+
+        assertEquals("secret-value", launch(configuration, marker).getOrThrow())
+    }
+
+    fun testAStartedLaunchKeepsTheSecretOfAnother() {
+        for (started in listOf(FIRST, SECOND)) {
+            val configuration = configuration()
+            assertTrue(execute(configuration, FIRST))
+            assertTrue(execute(configuration, SECOND))
+
+            assertEquals("secret-value", launch(configuration, marker).getOrThrow())
+            executionEvents().processStarted("Run", environment(configuration, started), NopProcessHandler())
+
+            assertEquals("secret-value", launch(configuration, marker).getOrThrow())
+            assertTrue(launch(configuration, marker).isFailure)
+        }
+    }
+
+    fun testALaunchKeepsItsSecretWhenALaterOneReadsAnother() {
+        val configuration = configuration()
+        assertTrue(execute(configuration, FIRST))
+        configuration.envs = mutableMapOf("SECRET" to "\$1Password($reference-2)\$")
+
+        assertTrue(execute(configuration, SECOND))
+
+        assertEquals("secret-value", launch(configuration, marker).getOrThrow())
+    }
+
+    fun testALaunchCancelledAfterItsReadKeepsTheSecretOfAnother() {
+        val configuration = configuration()
+        assertTrue(execute(configuration, FIRST))
+        assertTrue(execute(configuration, SECOND))
+
+        executionEvents().processNotStarted("Run", environment(configuration, SECOND))
+
+        assertEquals("secret-value", launch(configuration, marker).getOrThrow())
+        assertTrue(launch(configuration, marker).isFailure)
+    }
+
+    fun testOnlySecretsOfTheCurrentAccountAreHandedOut() {
+        val configuration = configuration()
+        assertTrue(execute(configuration, FIRST))
+        OnePasswordSettings.getInstance(project).setAccount("other")
+        configuration.envs = mutableMapOf("SECRET" to "\$1Password($reference-2)\$")
+
+        assertTrue(execute(configuration, SECOND))
+
+        assertEquals(setOf("$reference-2"), PreparedSecrets.take(configuration)?.keys)
+    }
+
     fun testForgettingAfterTheReadStopsTheLaunch() {
         val configuration = configuration()
         assertTrue(execute(configuration))
@@ -192,8 +249,9 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
 
     private fun executionEvents() =project.messageBus.syncPublisher(ExecutionManager.EXECUTION_TOPIC)
 
-    private fun environment(profile: RunConfiguration) =
+    private fun environment(profile: RunConfiguration, launch: Long = 0) =
         ExecutionEnvironmentBuilder.create(DefaultRunExecutor.getRunExecutorInstance(), profile).build()
+            .also { it.executionId = launch }
 
     private fun rerunOf(configuration: ApplicationConfiguration): RunConfiguration =
         object : WrappingRunConfiguration<ApplicationConfiguration>, RunConfiguration by configuration {
@@ -223,9 +281,8 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
     private fun steps(configuration: RunConfiguration): List<BeforeRunTask<*>> =
         RunManagerImpl.getInstanceImpl(project).getBeforeRunTasks(configuration).filterIsInstance<ReadSecretsTask>()
 
-    private fun execute(configuration: RunConfiguration): Boolean {
-        val executor = DefaultRunExecutor.getRunExecutorInstance()
-        val environment = ExecutionEnvironmentBuilder.create(executor, configuration()).build()
+    private fun execute(configuration: RunConfiguration, launch: Long = 0): Boolean {
+        val environment = environment(configuration(), launch)
         return offTheUiThread {
             ReadSecretsBeforeRunProvider()
                 .executeTask(DataContext.EMPTY_CONTEXT, configuration, environment, ReadSecretsTask())
@@ -254,5 +311,7 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
     private companion object {
         const val ALLOW = 0
         const val DENY = 1
+        const val FIRST = 1L
+        const val SECOND = 2L
     }
 }

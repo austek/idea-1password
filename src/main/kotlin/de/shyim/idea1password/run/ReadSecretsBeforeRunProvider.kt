@@ -35,15 +35,15 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
         task: ReadSecretsTask,
     ): Boolean {
         val target = unwrap(configuration) as? RunConfigurationBase<*> ?: return true
-        PreparedSecrets.clear(target)
+        PreparedSecrets.clear(target, environment.executionId)
         val marked = EnvSecrets.marked((target as? CommonProgramRunConfigurationParameters)?.envs.orEmpty())
-        return marked.isEmpty() || prepare(target, marked)
+        return marked.isEmpty() || prepare(target, marked, environment.executionId)
     }
 
-    private fun prepare(target: RunConfigurationBase<*>, marked: Map<String, String>): Boolean {
+    private fun prepare(target: RunConfigurationBase<*>, marked: Map<String, String>, launch: Long): Boolean {
         val account = PreparedSecrets.account(target)
         return EnvSecrets.secrets(target.project, marked)
-            .onSuccess { PreparedSecrets.put(target, it, account) }
+            .onSuccess { PreparedSecrets.put(target, it, account, launch) }
             .onFailure { tell(target.project, it) }
             .isSuccess
     }
