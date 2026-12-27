@@ -98,11 +98,14 @@ class EnvSecretsTest : BasePlatformTestCase() {
     }
 
     fun testARefusalShowsNoNotificationOfItsOwn() {
+        keepAReadWithoutConsentAwayFromTheRealOp()
         answer(DENY)
         val shown = notifications()
 
-        EnvSecrets.resolve(project, mapOf("A" to marker(reference)))
+        val failure = EnvSecrets.resolve(project, mapOf("A" to marker(reference))).exceptionOrNull()
 
+        assertEquals(OnePassword.message("envSecretNotAllowed", reference), failure?.message)
+        assertEquals(1, questions.size)
         assertEmpty(shown)
     }
 
@@ -163,6 +166,10 @@ class EnvSecretsTest : BasePlatformTestCase() {
         val failure = resolve("A" to marker("$reference<b>")).exceptionOrNull()
 
         assertTrue(failure!!.message, "&lt;b&gt;" in failure.message!!)
+    }
+
+    private fun keepAReadWithoutConsentAwayFromTheRealOp() {
+        OPManager.executable = "/nonexistent/op"
     }
 
     private fun resolveWithFailingOp(failure: Exception) =
