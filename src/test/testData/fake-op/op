@@ -17,10 +17,23 @@ if [ -e "$(dirname "$0")/slow" ]; then
     exec sleep 5
 fi
 
-# A `fail` file beside this script makes every call exit 1.
+# A `hold` file beside this script makes every call wait until the file is gone, for 10 seconds at most.
+# The call leaves `holding` when the wait starts and `released` when it ends.
+if [ -e "$(dirname "$0")/hold" ]; then
+    touch "$(dirname "$0")/holding"
+    waited=0
+    while [ -e "$(dirname "$0")/hold" ] && [ "$waited" -lt 100 ]; do
+        sleep 0.1
+        waited=$((waited + 1))
+    done
+    touch "$(dirname "$0")/released"
+fi
+
+# A `fail` file beside this script makes every call exit with the code in the file, or 1 when it is empty.
 if [ -e "$(dirname "$0")/fail" ]; then
     echo 'fake failure' >&2
-    exit 1
+    code=$(cat "$(dirname "$0")/fail")
+    exit "${code:-1}"
 fi
 
 # An `output` file beside this script replaces the canned output of every call that `fail` does not stop.
