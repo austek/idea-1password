@@ -153,8 +153,7 @@ class PasswordFillTest : BasePlatformTestCase() {
     }
 
     fun testASecondStartWhileRunningDoesNothing() {
-        // Without this, a headless IDE finishes the task before start() returns.
-        PlatformTestUtil.withSystemProperty<RuntimeException>("intellij.progress.task.ignoreHeadless", "true") {
+        keepingTasksAsynchronousInHeadlessIde {
             val fill = passwordFill()
 
             fill.start()
@@ -171,6 +170,9 @@ class PasswordFillTest : BasePlatformTestCase() {
         assertFalse(isEnabledOn(JTextField()))
         assertFalse(isEnabledOn(JPasswordField().apply { isEditable = false }))
     }
+
+    private fun keepingTasksAsynchronousInHeadlessIde(test: () -> Unit) =
+        PlatformTestUtil.withSystemProperty<RuntimeException>("intellij.progress.task.ignoreHeadless", "true") { test() }
 
     private fun passwordFill() = PasswordFill(project, field, prompts) { open }
 

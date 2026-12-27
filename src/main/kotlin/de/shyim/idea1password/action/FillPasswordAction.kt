@@ -9,7 +9,10 @@ import javax.swing.JPasswordField
 
 class FillPasswordAction : DumbAwareAction(OnePassword.message("fillPasswordAction"), "", OnePassword.ICON) {
     init {
-        // Login and settings dialogs are modal.
+        enableInModalLoginAndSettingsDialogs()
+    }
+
+    private fun enableInModalLoginAndSettingsDialogs() {
         isEnabledInModalContext = true
     }
 
