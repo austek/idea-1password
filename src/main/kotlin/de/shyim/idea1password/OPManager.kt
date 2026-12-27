@@ -82,8 +82,15 @@ object OPManager {
             while (!used.add(label)) {
                 label = "$label ($id)"
             }
-            VaultItemField(label, field.getString("type"), field.getString("reference"))
+            VaultItemField(label, field.getString("type"), referenceTo(field))
         }.toMutableList()
+    }
+
+    // A plain OTP reference reads the `otpauth://` seed instead of the current code.
+    private fun referenceTo(field: JSONObject): String {
+        val reference = field.getString("reference")
+
+        return if (field.getString("type") == "OTP") "$reference?attribute=otp" else reference
     }
 
     private fun qualify(field: JSONObject, label: String, labels: List<String>): String {

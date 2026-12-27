@@ -93,6 +93,14 @@ class OPManagerTest : BasePlatformTestCase() {
         assertEquals(listOf("db" to "Private"), OPManager.listItemsInVault(project).map { it.title to it.vaultName })
     }
 
+    fun testAOneTimePasswordReferenceAsksForTheCodeNotTheSeed() {
+        dir.resolve("output").writeText(
+            """{"id":"i1","title":"db","fields":[{"id":"o","type":"OTP","label":"otp","reference":"op://v/i/otp"}]}""",
+        )
+
+        assertEquals("op://v/i/otp?attribute=otp", OPManager.getItem(project, "i1").fields.single().reference)
+    }
+
     fun testGetItemSendsTheAccount() {
         configure(account = "work")
 
