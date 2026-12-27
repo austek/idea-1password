@@ -140,7 +140,10 @@ class OnePasswordRunExtensionTest : BasePlatformTestCase() {
     }
 
     private fun prepared(preparedReference: String) =
-        configuration().also { PreparedSecrets.put(it, mapOf(preparedReference to "ready")) }
+        configuration().also {
+            MacroConsent.allow(project, preparedReference)
+            PreparedSecrets.put(it, mapOf(preparedReference to "ready"))
+        }
 
     private fun underReadLock(configuration: ApplicationConfiguration, params: JavaParameters) =
         ApplicationManager.getApplication().executeOnPooledThread<Result<Unit>> {

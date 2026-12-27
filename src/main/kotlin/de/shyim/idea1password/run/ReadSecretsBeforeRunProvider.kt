@@ -40,11 +40,13 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
         return marked.isEmpty() || prepare(target, marked)
     }
 
-    private fun prepare(target: RunConfigurationBase<*>, marked: Map<String, String>): Boolean =
-        EnvSecrets.secrets(target.project, marked)
-            .onSuccess { PreparedSecrets.put(target, it) }
+    private fun prepare(target: RunConfigurationBase<*>, marked: Map<String, String>): Boolean {
+        val account = PreparedSecrets.account(target)
+        return EnvSecrets.secrets(target.project, marked)
+            .onSuccess { PreparedSecrets.put(target, it, account) }
             .onFailure { tell(target.project, it) }
             .isSuccess
+    }
 
     private fun tell(project: Project, failure: Throwable) {
         if ((failure as? SecretUnavailable)?.notified == true) return

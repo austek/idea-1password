@@ -50,6 +50,7 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
             TestDialogManager.setTestDialog(TestDialog.DEFAULT)
             OPManager.executable = "op"
             MacroConsent.forget()
+            OnePasswordSettings.getInstance(project).setAccount("")
             dir.deleteRecursively()
         } finally {
             super.tearDown()
@@ -168,7 +169,28 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
         assertTrue(launch(configuration, marker).isFailure)
     }
 
-    private fun executionEvents() = project.messageBus.syncPublisher(ExecutionManager.EXECUTION_TOPIC)
+    fun testForgettingAfterTheReadStopsTheLaunch() {
+        val configuration = configuration()
+        assertTrue(execute(configuration))
+
+        MacroConsent.forget()
+
+        assertStoppedByAChange(launch(configuration, marker))
+    }
+
+    fun testAnAccountChangeAfterTheReadStopsTheLaunch() {
+        val configuration = configuration()
+        assertTrue(execute(configuration))
+
+        OnePasswordSettings.getInstance(project).setAccount("other")
+
+        assertStoppedByAChange(launch(configuration, marker))
+    }
+
+    private fun assertStoppedByAChange(launched: Result<String?>) =
+        assertEquals(OnePassword.message("envSecretApprovalChanged"), launched.exceptionOrNull()?.message)
+
+    private fun executionEvents() =project.messageBus.syncPublisher(ExecutionManager.EXECUTION_TOPIC)
 
     private fun environment(profile: RunConfiguration) =
         ExecutionEnvironmentBuilder.create(DefaultRunExecutor.getRunExecutorInstance(), profile).build()
