@@ -89,6 +89,12 @@ class OPManagerTest : BasePlatformTestCase() {
         assertEquals(expected, labels)
     }
 
+    fun testLabelSharedByTwoFieldsNamesTheSectionOrId() {
+        val labels = OPManager.getItem(project, "paired").fields.map { it.label }
+
+        assertEquals(listOf("user (staging)", "user (b)"), labels)
+    }
+
     fun testItemRowsNameTheVault() {
         assertEquals(listOf("db" to "Private"), OPManager.listItemsInVault(project).map { it.title to it.vaultName })
     }
