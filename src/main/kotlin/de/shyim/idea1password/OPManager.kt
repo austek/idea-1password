@@ -86,12 +86,13 @@ object OPManager {
         }.toMutableList()
     }
 
-    // A plain OTP reference reads the `otpauth://` seed instead of the current code.
     private fun referenceTo(field: JSONObject): String {
         val reference = field.getString("reference")
 
-        return if (field.getString("type") == "OTP") "$reference?attribute=otp" else reference
+        return if (field.getString("type") == "OTP") readingCurrentCodeInsteadOfSeed(reference) else reference
     }
+
+    private fun readingCurrentCodeInsteadOfSeed(otpReference: String) = "$otpReference?attribute=otp"
 
     private fun qualify(field: JSONObject, label: String, labels: List<String>): String {
         if (labels.count { it == label } == 1) {
@@ -162,8 +163,7 @@ object OPManager {
     }
 
     private fun appendConfig(project: Project?, cmd: GeneralCommandLine, addVault: Boolean = true) {
-        // Without a project, `op` picks its default account and searches every vault.
-        val settings = project?.let(OnePasswordSettings::getInstance) ?: return
+        val settings = settingsNarrowingOpDefaults(project) ?: return
 
         useAccount(cmd, settings.getAccount())
 
@@ -172,6 +172,8 @@ object OPManager {
             cmd.addParameter(settings.getVault())
         }
     }
+
+    private fun settingsNarrowingOpDefaults(project: Project?) = project?.let(OnePasswordSettings::getInstance)
 
     private fun useAccount(cmd: GeneralCommandLine, account: String) {
         if (account.isNotEmpty()) {

@@ -14,8 +14,14 @@ import de.shyim.idea1password.dict.VaultItemField
 import de.shyim.idea1password.dict.VaultListItem
 import javax.swing.JPasswordField
 
-// Kept on the field because each shortcut press builds a new PasswordFill.
 private const val RUNNING = "1password.fill.running"
+
+internal val JPasswordField.acceptsInput: Boolean
+    get() = isEditable && isEnabled
+
+private var JPasswordField.isFillRunningFromAnyShortcutPress: Boolean
+    get() = getClientProperty(RUNNING) != null
+    set(running) = putClientProperty(RUNNING, running.takeIf { it })
 
 internal interface FillPrompts {
     fun chooseItem(items: List<VaultListItem>, onPick: (VaultListItem) -> Unit)
@@ -54,26 +60,29 @@ internal class PasswordFill(
 
     private fun write(value: String) =
         when {
+            !field.acceptsInput -> Unit
             value.isEmpty() -> prompts.error(OnePassword.message("fillPasswordEmpty"))
-            // A password field turns line breaks into spaces, which would change the secret.
-            '\n' in value || '\r' in value -> prompts.error(OnePassword.message("fillPasswordMultiline"))
+            value.wouldBeAlteredByAPasswordField() -> prompts.error(OnePassword.message("fillPasswordMultiline"))
             else -> field.text = value
         }
 
+    private fun String.wouldBeAlteredByAPasswordField() = '\n' in this || '\r' in this
+
     private fun <T> call(op: () -> T, then: (T) -> Unit) {
-        if (!isOpen() || field.getClientProperty(RUNNING) != null) return
-        field.putClientProperty(RUNNING, true)
+        if (!isOpen() || field.isFillRunningFromAnyShortcutPress) return
+        field.isFillRunningFromAnyShortcutPress = true
         object : Task.Backgroundable(project, OnePassword.message("fillPasswordAction"), false) {
-            override fun run(indicator: ProgressIndicator) {
-                var next: () -> Unit = {}
-                // Delivers even after an unexpected error, so the field never stays marked as running.
-                try {
-                    next = attempt(op, then)
-                } finally {
-                    ApplicationManager.getApplication().invokeLater({ deliver(next) }, modality)
-                }
-            }
+            override fun run(indicator: ProgressIndicator) = releaseFieldEvenIfThrown { attempt(op, then) }
         }.queue()
+    }
+
+    private fun releaseFieldEvenIfThrown(attempt: () -> () -> Unit) {
+        var next: () -> Unit = {}
+        try {
+            next = attempt()
+        } finally {
+            ApplicationManager.getApplication().invokeLater({ releaseFieldThenRun(next) }, modality)
+        }
     }
 
     private fun <T> attempt(op: () -> T, then: (T) -> Unit): () -> Unit =
@@ -86,8 +95,8 @@ internal class PasswordFill(
             ({ prompts.error(OnePassword.message("fillPasswordOpNotStarted")) })
         }
 
-    private fun deliver(next: () -> Unit) {
-        field.putClientProperty(RUNNING, null)
+    private fun releaseFieldThenRun(next: () -> Unit) {
+        field.isFillRunningFromAnyShortcutPress = false
         if (isOpen()) next()
     }
 }
