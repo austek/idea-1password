@@ -171,7 +171,7 @@ class OPManagerTest : BasePlatformTestCase() {
 
         for (call in calls) {
             val error = runCatching { call() }.exceptionOrNull()
-            assertTrue(error is CommandExecutionFailed)
+            assertTrue(error is CommandTimedOut)
             assertEquals("`op` did not finish within 200 ms", error?.message)
         }
     }

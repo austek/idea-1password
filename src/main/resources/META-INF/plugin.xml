@@ -4,6 +4,8 @@
     <vendor>shyim</vendor>
 
     <depends>com.intellij.modules.platform</depends>
+    <depends optional="true" config-file="onepassword-java.xml">com.intellij.java</depends>
+    <depends optional="true" config-file="onepassword-gradle.xml">com.intellij.gradle</depends>
 
     <actions>
         <action class="de.shyim.idea1password.action.PreviewFileAction">
