@@ -115,17 +115,20 @@ internal class ItemPickerPanel(
     }
 }
 
-internal fun showItemPopup(project: Project, editor: Editor, items: List<VaultListItem>, onPick: (VaultListItem) -> Unit) {
+internal fun showItemPopup(project: Project, editor: Editor, items: List<VaultListItem>, onPick: (VaultListItem) -> Unit) =
+    itemPopup(project, items, onPick).showInBestPositionFor(editor)
+
+internal fun itemPopup(project: Project?, items: List<VaultListItem>, onPick: (VaultListItem) -> Unit): JBPopup {
     lateinit var popup: JBPopup
     val panel = ItemPickerPanel(items) {
         popup.closeOk(null)
         onPick(it)
     }
-    popup = itemPopup(project, panel)
-    popup.showInBestPositionFor(editor)
+    popup = popupFor(project, panel)
+    return popup
 }
 
-private fun itemPopup(project: Project, panel: ItemPickerPanel): JBPopup {
+private fun popupFor(project: Project?, panel: ItemPickerPanel): JBPopup {
     panel.preferredSize = Dimension(JBUI.scale(DEFAULT_WIDTH), panel.preferredSize.height)
     return JBPopupFactory.getInstance()
         .createComponentPopupBuilder(panel, panel.search.textEditor)
