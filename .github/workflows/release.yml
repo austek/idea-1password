@@ -12,6 +12,8 @@ jobs:
   # Prepare and publish the plugin to the Marketplace repository
   release:
     name: Publish Plugin
+    # A release of a fork must not replace the original plugin on the Marketplace.
+    if: github.repository == 'shyim/idea-1password'
     runs-on: ubuntu-latest
     # The approval gate needs required reviewers on this environment in the repository settings.
     environment: release

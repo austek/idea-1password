@@ -7,6 +7,7 @@
 - "Get from 1Password" inserts a one-time password reference that reads the current code, not the 2FA seed
 - Press Ctrl+Alt+Shift+O (Cmd+Option+Shift+O on macOS) in a password field, such as the GitHub token login, to fill it from 1Password. A field that is disabled or read-only by then stays unchanged
 - Environment variables of Java, Kotlin and Gradle run configurations can hold `$1Password(op://vault/item/field)$`, and the secret is read at launch
+- A secret that several of these variables use is read once per launch
 - A run with such a variable does not start when you do not allow the secret or 1Password cannot read it
 - When 1Password cannot read a secret for the macro, a notification says why instead of an IDE error
 - JUnit and TestNG runs with such a variable need the before-launch step "Read 1Password secrets", which the notification can add

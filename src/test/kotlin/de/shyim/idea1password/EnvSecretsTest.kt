@@ -43,6 +43,17 @@ class EnvSecretsTest : BasePlatformTestCase() {
             resolve("A" to "x=${marker(reference)}&y=${marker("$reference-2")};z").getOrThrow()["A"],
         )
 
+    fun testReadsARepeatedReferenceOnce() {
+        val reads = mutableListOf<String>()
+        val reader = SecretReader(MacroConsent::require) { read, _ -> "<$read>".also { reads.add(read) } }
+        val env = mapOf("A" to marker(reference), "B" to "${marker(reference)}:${marker(reference)}")
+
+        val resolved = EnvSecrets.resolve(project, env, reader)
+
+        assertEquals(mapOf("A" to "<$reference>", "B" to "<$reference>:<$reference>"), resolved.getOrThrow())
+        assertEquals(listOf(reference), reads)
+    }
+
     fun testKeepsSpecialCharactersOfASecret() {
         val secret = "a\$1\\b)\$c"
         val reader = SecretReader(MacroConsent::require) { _, _ -> secret }
