@@ -58,9 +58,11 @@ internal object MacroConsent {
         PropertiesComponent.getInstance().setList(ALLOWED, allowed() + entry(project, account, reference))
     }
 
-    /** Forgets the answers of every project, and those given without a project. */
-    fun forget() {
+    /** Forgets the answers of every project, and those given without a project, and returns how many there were. */
+    fun forget(): Int {
+        val count = allowed().distinct().size
         PropertiesComponent.getInstance().setList(ALLOWED, emptyList())
+        return count
     }
 
     private fun allowed(): List<String> = PropertiesComponent.getInstance().getList(ALLOWED).orEmpty()

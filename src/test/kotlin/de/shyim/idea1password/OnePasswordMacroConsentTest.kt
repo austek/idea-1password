@@ -17,6 +17,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.ui.UIUtil
 import java.io.File
 import javax.swing.JButton
+import javax.swing.JLabel
 
 /** Checks that [OnePasswordMacro] asks the user before it reads a secret. */
 class OnePasswordMacroConsentTest : BasePlatformTestCase() {
@@ -269,12 +270,36 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         assertEquals(2, questions.size)
     }
 
-    private fun clickForgetButton() {
+    fun testTheSettingsButtonSaysThatItForgotOneSecret() {
+        MacroConsent.forget()
+        MacroConsent.allow(project, reference)
+
+        assertContainsElements(clickForgetButton(), "Forgot 1 allowed secret.")
+    }
+
+    fun testTheSettingsButtonSaysHowManySecretsItForgot() {
+        MacroConsent.forget()
+        MacroConsent.allow(project, reference)
+        MacroConsent.allow(project, "op://vault/item/other")
+
+        assertContainsElements(clickForgetButton(), "Forgot 2 allowed secrets.")
+    }
+
+    fun testTheSettingsButtonSaysThatThereWasNothingToForget() {
+        MacroConsent.forget()
+
+        assertContainsElements(clickForgetButton(), "There were no allowed secrets to forget.")
+    }
+
+    /** Returns the texts that the settings page shows in its labels after the click. */
+    private fun clickForgetButton(): List<String> {
         val page = OnePasswordConfigurable(project)
         try {
-            val button = UIUtil.findComponentOfType(page.createComponent(), JButton::class.java)
+            val panel = page.createComponent()
+            val button = UIUtil.findComponentOfType(panel, JButton::class.java)
             assertNotNull(button)
             button!!.doClick()
+            return UIUtil.findComponentsOfType(panel, JLabel::class.java).mapNotNull { it.text }
         } finally {
             page.disposeUIResources()
         }
