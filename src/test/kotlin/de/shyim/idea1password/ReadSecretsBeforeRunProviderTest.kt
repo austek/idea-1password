@@ -1,9 +1,12 @@
 package de.shyim.idea1password
 
 import com.intellij.execution.BeforeRunTask
+import com.intellij.execution.CommonJavaRunConfigurationParameters
+import com.intellij.execution.CommonProgramRunConfigurationParameters
 import com.intellij.execution.ExecutionManager
 import com.intellij.execution.application.ApplicationConfiguration
 import com.intellij.execution.application.ApplicationConfigurationType
+import com.intellij.execution.configurations.ConfigurationTypeBase
 import com.intellij.execution.configurations.JavaParameters
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.configurations.WrappingRunConfiguration
@@ -25,6 +28,7 @@ import de.shyim.idea1password.run.PreparedSecrets
 import de.shyim.idea1password.run.ReadSecretsBeforeRunProvider
 import de.shyim.idea1password.run.ReadSecretsTask
 import java.io.File
+import javax.swing.Icon
 
 /** Checks the before-launch step that reads secrets ahead of a test run. */
 class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
@@ -54,6 +58,24 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
             dir.deleteRecursively()
         } finally {
             super.tearDown()
+        }
+    }
+
+    fun testTheStepIsOfferedForAJavaRun() =
+        assertNotNull(ReadSecretsBeforeRunProvider().createTask(configuration()))
+
+    fun testTheStepIsNotOfferedForARunOutsideJava() {
+        val java = configuration()
+        val other = object : CommonProgramRunConfigurationParameters by java, RunConfiguration by java {
+            override fun getProject() = java.project
+        }
+
+        assertNull(ReadSecretsBeforeRunProvider().createTask(other))
+    }
+
+    fun testTheStepIsNotOfferedForJavaRunsThatNeverGetTheSecrets() {
+        for (id in listOf("GroovyScriptRunConfiguration", "LiquibaseConfigurationType", "FlywayConfigurationType")) {
+            assertNull(id, ReadSecretsBeforeRunProvider().createTask(javaRunOfType(id)))
         }
     }
 
@@ -257,6 +279,14 @@ class ReadSecretsBeforeRunProviderTest : BasePlatformTestCase() {
         object : WrappingRunConfiguration<ApplicationConfiguration>, RunConfiguration by configuration {
             override fun getPeer() = configuration
         }
+
+    private fun javaRunOfType(id: String): RunConfiguration {
+        val java = configuration()
+        return object : CommonJavaRunConfigurationParameters by java, RunConfiguration by java {
+            override fun getProject() = java.project
+            override fun getType() = object : ConfigurationTypeBase(id, id, id, null as Icon?) {}
+        }
+    }
 
     /** Runs the extension under the read lock, as a test launch does. */
     private fun launch(configuration: ApplicationConfiguration, value: String): Result<String?> {

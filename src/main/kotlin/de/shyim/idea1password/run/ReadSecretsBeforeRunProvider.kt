@@ -2,6 +2,7 @@ package de.shyim.idea1password.run
 
 import com.intellij.execution.BeforeRunTask
 import com.intellij.execution.BeforeRunTaskProvider
+import com.intellij.execution.CommonJavaRunConfigurationParameters
 import com.intellij.execution.CommonProgramRunConfigurationParameters
 import com.intellij.execution.RunManagerEx
 import com.intellij.execution.configurations.RunConfiguration
@@ -26,7 +27,10 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
     override fun getName(): String = OnePassword.message("beforeRunStepName")
 
     override fun createTask(runConfiguration: RunConfiguration): ReadSecretsTask? =
-        if (runConfiguration is CommonProgramRunConfigurationParameters) ReadSecretsTask() else null
+        if (getsSecrets(runConfiguration)) ReadSecretsTask() else null
+
+    private fun getsSecrets(configuration: RunConfiguration) =
+        configuration is CommonJavaRunConfigurationParameters && configuration.type.id !in SKIP_RUN_EXTENSIONS
 
     override fun executeTask(
         context: DataContext,
@@ -55,6 +59,10 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
 
     companion object {
         val ID: Key<ReadSecretsTask> = Key.create("onepassword.readSecrets")
+
+        // These Java run types start without calling any RunConfigurationExtension.
+        private val SKIP_RUN_EXTENSIONS =
+            setOf("GroovyScriptRunConfiguration", "LiquibaseConfigurationType", "FlywayConfigurationType")
 
         /** Adds the step as the last one, or enables the step that is already there. */
         fun addTo(configuration: RunConfigurationBase<*>) {
