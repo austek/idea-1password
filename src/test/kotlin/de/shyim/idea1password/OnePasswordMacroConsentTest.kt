@@ -270,25 +270,25 @@ class OnePasswordMacroConsentTest : BasePlatformTestCase() {
         assertEquals(2, questions.size)
     }
 
-    fun testTheSettingsButtonSaysThatItForgotOneSecret() {
+    fun testTheSettingsButtonSaysThatItForgotOneApproval() {
         MacroConsent.forget()
         MacroConsent.allow(project, reference)
 
-        assertContainsElements(clickForgetButton(), "Forgot 1 allowed secret.")
+        assertContainsElements(clickForgetButton(), "Forgot 1 approval.")
     }
 
-    fun testTheSettingsButtonSaysHowManySecretsItForgot() {
+    fun testTheSettingsButtonSaysHowManyApprovalsItForgot() {
         MacroConsent.forget()
         MacroConsent.allow(project, reference)
         MacroConsent.allow(project, "op://vault/item/other")
 
-        assertContainsElements(clickForgetButton(), "Forgot 2 allowed secrets.")
+        assertContainsElements(clickForgetButton(), "Forgot 2 approvals.")
     }
 
     fun testTheSettingsButtonSaysThatThereWasNothingToForget() {
         MacroConsent.forget()
 
-        assertContainsElements(clickForgetButton(), "There were no allowed secrets to forget.")
+        assertContainsElements(clickForgetButton(), "There were no approvals to forget.")
     }
 
     /** Returns the texts that the settings page shows in its labels after the click. */
