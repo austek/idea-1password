@@ -15,6 +15,7 @@
 - The plugin description warns that secrets passed with the macro can be read by other programs
 - An unreadable 1Password CLI response no longer puts its content, which can include passwords, into the IDE log
 - The item and field lists show names that look like HTML as plain text
+- Error popups show `op` messages as plain text
 - Fixed the IDE error that the 1Password macro raised in run configurations on 2026.3
 - Fixed preview with resolved secrets and password generation with current 1Password CLI versions
 - The 1Password macro uses the configured account

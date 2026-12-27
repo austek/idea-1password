@@ -44,9 +44,11 @@ jobs:
         run: |
           CHANGELOG="$(printf '%s\n' "$RELEASE_BODY" | sed -e 's/^[[:space:]]*$//g' -e '/./,$!d')"
           
-          echo "changelog<<EOF" >> $GITHUB_OUTPUT
+          # A random delimiter stops a release text line from ending the value and setting other outputs.
+          DELIMITER="$(openssl rand -hex 16)"
+          echo "changelog<<$DELIMITER" >> $GITHUB_OUTPUT
           echo "$CHANGELOG" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          echo "$DELIMITER" >> $GITHUB_OUTPUT
 
       # `signPlugin` is skipped without these, and `publishPlugin` would upload an unsigned archive.
       # `PRIVATE_KEY_PASSWORD` is not checked, because an unencrypted key needs none.
