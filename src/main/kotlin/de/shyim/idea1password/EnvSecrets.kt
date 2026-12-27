@@ -84,12 +84,7 @@ internal object EnvSecrets {
     // Only the class is logged: the message can hold the raw error output of `op`.
     private fun readFailed(reference: String, failure: Exception): SecretUnavailable {
         thisLogger().warn("Could not read a secret: ${failure.javaClass.name}")
-        val messageKey = when (failure) {
-            is CommandTimedOut -> "envSecretReadTimedOut"
-            is ExecutionException -> "envSecretOpNotStarted"
-            else -> "envSecretReadFailed"
-        }
-        return unavailable(messageKey, reference)
+        return unavailable(readFailureKey(failure), reference)
     }
 
     private fun cannotAsk(project: Project, reference: String): SecretUnavailable {

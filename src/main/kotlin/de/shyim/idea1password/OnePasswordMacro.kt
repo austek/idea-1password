@@ -1,5 +1,6 @@
 package de.shyim.idea1password
 
+import com.intellij.execution.ExecutionException
 import com.intellij.ide.macro.MacroWithParams
 import com.intellij.ide.macro.PromptingMacro
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -40,8 +41,18 @@ class OnePasswordMacro internal constructor(
         if (args.size != 1) return null
         // Java run configurations give no project for VM Options, so calls without one share an answer per reference.
         val project = CommonDataKeys.PROJECT.getData(dataContext)
-        return secrets.read(project, args[0])
+        return read(project, args[0])
     }
+
+    // The IDE reports a read failure that leaves a macro as an error of the plugin.
+    private fun read(project: Project?, reference: String): String =
+        try {
+            secrets.read(project, reference)
+        } catch (failure: CommandExecutionFailed) {
+            MacroConsent.stopAfterFailedRead(project, reference, failure)
+        } catch (failure: ExecutionException) {
+            MacroConsent.stopAfterFailedRead(project, reference, failure)
+        }
 
     override fun promptUser(context: DataContext, label: String?, defaultValue: String?): String? = null
 }

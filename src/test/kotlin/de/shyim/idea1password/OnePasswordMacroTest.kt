@@ -1,5 +1,6 @@
 package de.shyim.idea1password
 
+import com.intellij.ide.macro.Macro
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
@@ -39,13 +40,12 @@ class OnePasswordMacroTest : BasePlatformTestCase() {
         assertEquals("secret-value", expandInReadAction().getOrThrow())
     }
 
-    fun testReportsTheErrorOfOp() {
+    fun testKeepsTheErrorOfOpInsideTheMacro() {
         dir.resolve("fail").createNewFile()
 
         val failure = expandInReadAction().exceptionOrNull()
 
-        assertEquals(CommandExecutionFailed::class.java, failure?.javaClass)
-        assertEquals("fake failure\n", failure?.message)
+        assertTrue(failure is Macro.ExecutionCancelledException)
     }
 
     fun testReadsWithTheApprovedAccountWhenTheSettingChangesBeforeTheRead() {
