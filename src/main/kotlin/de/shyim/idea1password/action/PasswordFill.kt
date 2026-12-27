@@ -16,6 +16,9 @@ import javax.swing.JPasswordField
 
 private const val RUNNING = "1password.fill.running"
 
+internal val JPasswordField.acceptsInput: Boolean
+    get() = isEditable && isEnabled
+
 private var JPasswordField.isFillRunningFromAnyShortcutPress: Boolean
     get() = getClientProperty(RUNNING) != null
     set(running) = putClientProperty(RUNNING, running.takeIf { it })
@@ -57,6 +60,7 @@ internal class PasswordFill(
 
     private fun write(value: String) =
         when {
+            !field.acceptsInput -> Unit
             value.isEmpty() -> prompts.error(OnePassword.message("fillPasswordEmpty"))
             value.wouldBeAlteredByAPasswordField() -> prompts.error(OnePassword.message("fillPasswordMultiline"))
             else -> field.text = value

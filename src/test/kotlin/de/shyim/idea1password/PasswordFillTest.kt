@@ -134,6 +134,24 @@ class PasswordFillTest : BasePlatformTestCase() {
         assertFalse("[read]" in calls())
     }
 
+    fun testADialogClosedDuringTheReadKeepsTheField() {
+        fillWhileTheReadRuns { open = false }
+
+        assertEquals("old", text())
+    }
+
+    fun testAFieldDisabledDuringTheReadIsNotWritten() {
+        fillWhileTheReadRuns { field.isEnabled = false }
+
+        assertEquals("old", text())
+    }
+
+    fun testAFieldMadeReadOnlyDuringTheReadIsNotWritten() {
+        fillWhileTheReadRuns { field.isEditable = false }
+
+        assertEquals("old", text())
+    }
+
     fun testAMultiLineValueIsRefused() {
         prompts.beforeFieldPick = { dir.resolve("output").writeText("a\nb") }
 
@@ -154,10 +172,8 @@ class PasswordFillTest : BasePlatformTestCase() {
 
     fun testASecondStartWhileRunningDoesNothing() {
         keepingTasksAsynchronousInHeadlessIde {
-            val fill = passwordFill()
-
-            fill.start()
-            fill.start()
+            passwordFill().start()
+            passwordFill().start()
             PlatformTestUtil.waitWithEventsDispatching("no password written", { text() == "secret-value" }, 30)
         }
 
@@ -178,6 +194,15 @@ class PasswordFillTest : BasePlatformTestCase() {
 
     private fun fill() {
         passwordFill().start()
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    }
+
+    private fun fillWhileTheReadRuns(change: () -> Unit) {
+        val read = { _: String, _: String ->
+            change()
+            "secret-value"
+        }
+        PasswordFill(project, field, prompts, read) { open }.start()
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
     }
 
