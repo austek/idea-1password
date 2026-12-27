@@ -24,7 +24,6 @@ import java.util.concurrent.CancellationException
 class OnePasswordGradleExtensionTest : BasePlatformTestCase() {
     private lateinit var dir: File
 
-    // The answers outlive a test, so each test reads its own reference.
     private val marker get() = "\$1Password(op://v/i/$name)\$"
 
     override fun setUp() {

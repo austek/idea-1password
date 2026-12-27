@@ -17,7 +17,6 @@ class EnvSecretsTest : BasePlatformTestCase() {
     private val questions = mutableListOf<String>()
     private val fakeReader = SecretReader(MacroConsent::require) { reference, _ -> "<$reference>" }
 
-    // The answers outlive a test, so each test reads its own reference.
     private val reference get() = "op://v/i/$name"
 
     override fun setUp() {
@@ -59,7 +58,7 @@ class EnvSecretsTest : BasePlatformTestCase() {
         val failure = resolve("A" to marker(reference)).exceptionOrNull()
 
         assertTrue(failure is SecretUnavailable)
-        assertTrue(failure!!.message!!.contains(reference))
+        assertEquals(OnePassword.message("envSecretNotAllowed", reference), failure?.message)
     }
 
     fun testOpFailureFailsWithoutTheErrorOutput() {
@@ -89,6 +88,7 @@ class EnvSecretsTest : BasePlatformTestCase() {
         val failure = EnvSecrets.resolve(project, mapOf("A" to marker(reference)), reader).exceptionOrNull()
 
         assertTrue(failure.toString(), failure is SecretUnavailable)
+        assertEquals(OnePassword.message("envSecretOpNotStarted", reference), failure?.message)
     }
 
     fun testTheQuestionNamesThePlugin() {
@@ -98,11 +98,14 @@ class EnvSecretsTest : BasePlatformTestCase() {
     }
 
     fun testARefusalShowsNoNotificationOfItsOwn() {
+        keepAReadWithoutConsentAwayFromTheRealOp()
         answer(DENY)
         val shown = notifications()
 
-        EnvSecrets.resolve(project, mapOf("A" to marker(reference)))
+        val failure = EnvSecrets.resolve(project, mapOf("A" to marker(reference))).exceptionOrNull()
 
+        assertEquals(OnePassword.message("envSecretNotAllowed", reference), failure?.message)
+        assertEquals(1, questions.size)
         assertEmpty(shown)
     }
 
@@ -146,8 +149,9 @@ class EnvSecretsTest : BasePlatformTestCase() {
     }
 
     fun testABrokenSecondVariableAsksNothing() {
-        resolve("A" to marker(reference), "B" to "\$1Password(x")
+        val failure = resolve("A" to marker(reference), "B" to "\$1Password(x").exceptionOrNull()
 
+        assertEquals(OnePassword.message("envSecretBadMarker", "B"), failure?.message)
         assertEmpty(questions)
     }
 
@@ -163,6 +167,10 @@ class EnvSecretsTest : BasePlatformTestCase() {
         val failure = resolve("A" to marker("$reference<b>")).exceptionOrNull()
 
         assertTrue(failure!!.message, "&lt;b&gt;" in failure.message!!)
+    }
+
+    private fun keepAReadWithoutConsentAwayFromTheRealOp() {
+        OPManager.executable = "/nonexistent/op"
     }
 
     private fun resolveWithFailingOp(failure: Exception) =

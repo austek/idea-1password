@@ -20,7 +20,6 @@ import java.io.File
 class OnePasswordRunExtensionTest : BasePlatformTestCase() {
     private lateinit var dir: File
 
-    // The answers outlive a test, so each test reads its own reference.
     private val reference get() = "op://v/i/$name"
     private val marker get() = "\$1Password($reference)\$"
 
