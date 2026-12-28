@@ -136,6 +136,11 @@ class OPManagerTest : BasePlatformTestCase() {
         assertCall(CREATE, inheritedAccount)
     }
 
+    fun testTheNullDeviceDependsOnTheSystem() {
+        assertEquals(File("NUL"), OPManager.nullDevice(isWindows = true))
+        assertEquals(File("/dev/null"), OPManager.nullDevice(isWindows = false))
+    }
+
     fun testGeneratePasswordSendsTheAccount() {
         configure(account = "work")
 

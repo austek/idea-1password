@@ -2,6 +2,7 @@ package de.shyim.idea1password.run
 
 import com.intellij.execution.BeforeRunTask
 import com.intellij.execution.BeforeRunTaskProvider
+import com.intellij.execution.CommonJavaRunConfigurationParameters
 import com.intellij.execution.CommonProgramRunConfigurationParameters
 import com.intellij.execution.RunManagerEx
 import com.intellij.execution.configurations.RunConfiguration
@@ -26,7 +27,10 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
     override fun getName(): String = OnePassword.message("beforeRunStepName")
 
     override fun createTask(runConfiguration: RunConfiguration): ReadSecretsTask? =
-        if (runConfiguration is CommonProgramRunConfigurationParameters) ReadSecretsTask() else null
+        if (getsSecrets(runConfiguration)) ReadSecretsTask() else null
+
+    private fun getsSecrets(configuration: RunConfiguration) =
+        configuration is CommonJavaRunConfigurationParameters && configuration.type.id !in SKIP_RUN_EXTENSIONS
 
     override fun executeTask(
         context: DataContext,
@@ -35,15 +39,15 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
         task: ReadSecretsTask,
     ): Boolean {
         val target = unwrap(configuration) as? RunConfigurationBase<*> ?: return true
-        PreparedSecrets.clear(target)
+        PreparedSecrets.clear(target, environment.executionId)
         val marked = EnvSecrets.marked((target as? CommonProgramRunConfigurationParameters)?.envs.orEmpty())
-        return marked.isEmpty() || prepare(target, marked)
+        return marked.isEmpty() || prepare(target, marked, environment.executionId)
     }
 
-    private fun prepare(target: RunConfigurationBase<*>, marked: Map<String, String>): Boolean {
+    private fun prepare(target: RunConfigurationBase<*>, marked: Map<String, String>, launch: Long): Boolean {
         val account = PreparedSecrets.account(target)
         return EnvSecrets.secrets(target.project, marked)
-            .onSuccess { PreparedSecrets.put(target, it, account) }
+            .onSuccess { PreparedSecrets.put(target, it, account, launch) }
             .onFailure { tell(target.project, it) }
             .isSuccess
     }
@@ -55,6 +59,10 @@ class ReadSecretsBeforeRunProvider : BeforeRunTaskProvider<ReadSecretsTask>() {
 
     companion object {
         val ID: Key<ReadSecretsTask> = Key.create("onepassword.readSecrets")
+
+        // These Java run types start without calling any RunConfigurationExtension.
+        private val SKIP_RUN_EXTENSIONS =
+            setOf("GroovyScriptRunConfiguration", "LiquibaseConfigurationType", "FlywayConfigurationType")
 
         /** Adds the step as the last one, or enables the step that is already there. */
         fun addTo(configuration: RunConfigurationBase<*>) {
