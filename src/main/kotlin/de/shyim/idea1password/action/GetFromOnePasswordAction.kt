@@ -13,12 +13,9 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.progress.impl.BackgroundableProcessIndicator
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.ui.popup.PopupChooserBuilder
-import com.intellij.ui.components.JBList
 import de.shyim.idea1password.CommandExecutionFailed
 import de.shyim.idea1password.OPManager
 import de.shyim.idea1password.OnePassword
-import de.shyim.idea1password.dict.VaultItemField
 import de.shyim.idea1password.dict.VaultListItem
 
 class GetFromOnePasswordAction: DumbAwareAction("Get from 1Password", "", OnePassword.ICON)
@@ -31,25 +28,9 @@ class GetFromOnePasswordAction: DumbAwareAction("Get from 1Password", "", OnePas
             override fun run(indicator: ProgressIndicator) {
                 try {
                     val items = OPManager.listItemsInVault(project)
-                    val popupList = JBList(items)
-
-                    popupList.cellRenderer = itemRenderer(VaultListItem::class.java) { it.rowText }
-
-                    val builder = PopupChooserBuilder(popupList)
-                        .setTitle("Select Item")
-                        .setFilteringEnabled {
-                            return@setFilteringEnabled (it as VaultListItem).rowText
-                        }
-
-                    builder.setItemChosenCallback { _ ->
-                        val vaultListItem = (builder.chooserComponent as JBList<VaultListItem>).selectedValue ?: return@setItemChosenCallback
-
-                        showVaultItemFields(vaultListItem, project, srcEditor)
-                    }
 
                     ApplicationManager.getApplication().invokeLater {
-                        builder.createPopup()
-                            .showInBestPositionFor(srcEditor)
+                        showItemPopup(project, srcEditor, items) { showVaultItemFields(it, project, srcEditor) }
                     }
                 } catch (e: CommandExecutionFailed) {
                     ApplicationManager.getApplication().invokeLater {
@@ -70,29 +51,14 @@ class GetFromOnePasswordAction: DumbAwareAction("Get from 1Password", "", OnePas
             override fun run(indicator: ProgressIndicator) {
                 try {
                     val items = OPManager.getItem(project, vaultListItem.id).fields
-                    val popupList = JBList(items)
-
-                    popupList.cellRenderer = itemRenderer(VaultItemField::class.java) { it.label }
-
-                    val builder = PopupChooserBuilder(popupList)
-                        .setTitle("Select Item")
-                        .setFilteringEnabled {
-                            return@setFilteringEnabled (it as VaultItemField).label
-                        }
-
-                    builder.setItemChosenCallback { _ ->
-                        val field = (builder.chooserComponent as JBList<VaultItemField>).selectedValue ?: return@setItemChosenCallback
-
-                        ApplicationManager.getApplication().runWriteAction {
-                            CommandProcessor.getInstance().executeCommand(project, {
-                                editor.document.insertString(editor.caretModel.offset, field.reference)
-                            }, "Insert Field", null)
-                        }
-                    }
-
                     ApplicationManager.getApplication().invokeLater {
-                        builder.createPopup()
-                            .showInBestPositionFor(editor)
+                        fieldPopup(items) { field ->
+                            ApplicationManager.getApplication().runWriteAction {
+                                CommandProcessor.getInstance().executeCommand(project, {
+                                    editor.document.insertString(editor.caretModel.offset, field.reference)
+                                }, "Insert Field", null)
+                            }
+                        }.showInBestPositionFor(editor)
                     }
                 } catch (e: CommandExecutionFailed) {
                     ApplicationManager.getApplication().invokeLater {
