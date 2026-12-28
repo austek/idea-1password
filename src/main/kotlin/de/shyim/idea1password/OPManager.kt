@@ -108,10 +108,12 @@ object OPManager {
         appendConfig(project, commandLine)
 
         // `op item create` parses a piped stdin as a JSON template, even an empty one.
-        commandLine.withInput(File(if (SystemInfo.isWindows) "NUL" else "/dev/null"))
+        commandLine.withInput(nullDevice(SystemInfo.isWindows))
 
         return parse(run(commandLine), ::toPasswordReference)
     }
+
+    internal fun nullDevice(isWindows: Boolean) = File(if (isWindows) "NUL" else "/dev/null")
 
     private fun toPasswordReference(output: String): String {
         val jsonFields = JSONObject(output).getJSONArray("fields")

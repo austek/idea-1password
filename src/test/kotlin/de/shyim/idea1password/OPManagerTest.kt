@@ -89,6 +89,12 @@ class OPManagerTest : BasePlatformTestCase() {
         assertEquals(expected, labels)
     }
 
+    fun testLabelSharedByTwoFieldsNamesTheSectionOrId() {
+        val labels = OPManager.getItem(project, "paired").fields.map { it.label }
+
+        assertEquals(listOf("user (staging)", "user (b)"), labels)
+    }
+
     fun testItemRowsNameTheVault() {
         assertEquals(listOf("db (Private)"), OPManager.listItemsInVault(project).map { it.rowText })
     }
@@ -104,13 +110,27 @@ class OPManagerTest : BasePlatformTestCase() {
     fun testListItemsReadsAListOfSeveralHundredItems() {
         dir.resolve("many-items").createNewFile()
 
-        assertEquals(600, OPManager.listItemsInVault(project).size)
+        assertEquals((0 until 600).map { "i$it" }, OPManager.listItemsInVault(project).map { it.id })
+    }
+
+    fun testAnExitCodeOtherThanOneIsAFailure() {
+        dir.resolve("fail").writeText("6")
+
+        val error = runCatching { OPManager.readPath(project, "op://v/i/f") }.exceptionOrNull()
+
+        assertTrue(error is CommandExecutionFailed)
+        assertEquals("fake failure\n", error?.message)
     }
 
     fun testGeneratePasswordPassesTheRecipeAndPipesNoInput() {
         assertEquals("op://Private/db/password", OPManager.generatePassword(project, "DB prod"))
 
         assertCall(CREATE, inheritedAccount)
+    }
+
+    fun testTheNullDeviceDependsOnTheSystem() {
+        assertEquals(File("NUL"), OPManager.nullDevice(isWindows = true))
+        assertEquals(File("/dev/null"), OPManager.nullDevice(isWindows = false))
     }
 
     fun testGeneratePasswordSendsTheAccount() {
