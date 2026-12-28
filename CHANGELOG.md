@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 - Requires a 2026.3 or later IDE
+- "Get from 1Password" inserts a one-time password reference that reads the current code, not the 2FA seed
 - When 1Password cannot read a secret for the macro, a notification says why instead of an IDE error
 - The 1Password macro asks before it reads a secret reference for the first time, separately for each account setting, and names the account
 - An answer that the macro asks for without a project, such as for Java VM Options, counts for all projects

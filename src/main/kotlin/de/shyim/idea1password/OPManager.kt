@@ -82,9 +82,17 @@ object OPManager {
             while (!used.add(label)) {
                 label = "$label ($id)"
             }
-            VaultItemField(label, field.getString("type"), field.getString("reference"))
+            VaultItemField(label, field.getString("type"), referenceTo(field))
         }.toMutableList()
     }
+
+    private fun referenceTo(field: JSONObject): String {
+        val reference = field.getString("reference")
+
+        return if (field.getString("type") == "OTP") readingCurrentCodeInsteadOfSeed(reference) else reference
+    }
+
+    private fun readingCurrentCodeInsteadOfSeed(otpReference: String) = "$otpReference?attribute=otp"
 
     private fun qualify(field: JSONObject, label: String, labels: List<String>): String {
         if (labels.count { it == label } == 1) {
