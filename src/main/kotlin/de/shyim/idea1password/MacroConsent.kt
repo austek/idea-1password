@@ -2,6 +2,8 @@ package de.shyim.idea1password
 
 import com.intellij.ide.macro.Macro.ExecutionCancelledException
 import com.intellij.ide.util.PropertiesComponent
+import com.intellij.notification.Notification
+import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
@@ -11,7 +13,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.text.StringUtil
 
-/** Remembers which secret references the user lets the macro read. */
+/** Remembers which secret references the user lets the macro and run configurations read. */
 internal object MacroConsent {
     private const val DENY = 1
 
@@ -23,22 +25,28 @@ internal object MacroConsent {
      * Throws [ProcessCanceledException] after a refusal.
      * Throws [ExecutionCancelledException] when the caller cannot show a dialog.
      */
-    fun require(project: Project?, reference: String): String {
+    fun require(project: Project?, reference: String): String =
+        require(project, reference) { messageKey -> tell(project, messageKey, reference) }
+
+    /** Throws as [require] does, but shows no notification: the caller reports the failure. */
+    fun requireWithoutNotice(project: Project?, reference: String): String = require(project, reference) {}
+
+    private fun require(project: Project?, reference: String, notice: (String) -> Unit): String {
         val account = account(project)
         if (isAllowed(project, reference, account)) return account
-        request(project, account, reference)
+        request(project, account, reference, notice)
         // The account can change while the dialog is open, and the new account needs its own answer.
-        return if (account(project) == account) account else require(project, reference)
+        return if (account(project) == account) account else require(project, reference, notice)
     }
 
-    private fun request(project: Project?, account: String, reference: String) {
+    private fun request(project: Project?, account: String, reference: String, notice: (String) -> Unit) {
         if (!canAsk()) {
-            tell(project, "macroConsentCannotAsk", reference)
+            notice("macroConsentCannotAsk")
             // A background read action retries for ever on a ProcessCanceledException, so do not throw one here.
             throw ExecutionCancelledException()
         }
         if (!askAndRemember(project, account, reference)) {
-            tell(project, "macroConsentRefused", reference)
+            notice("macroConsentRefused")
             // A refusal must stop the launch, and the platform starts the program after an ExecutionCancelledException.
             throw ProcessCanceledException()
         }
@@ -70,7 +78,7 @@ internal object MacroConsent {
     private fun account(project: Project?): String =
         project?.let { OnePasswordSettings.getInstance(it).getAccount() }.orEmpty()
 
-    private fun canAsk(): Boolean {
+    fun canAsk(): Boolean {
         val application = ApplicationManager.getApplication()
         return application.isDispatchThread || !application.isReadAccessAllowed
     }
@@ -120,13 +128,31 @@ internal object MacroConsent {
         throw ProcessCanceledException()
     }
 
+    /** Offers to ask for [reference] later, for a launch that cannot show the question itself. */
+    fun tellCannotAsk(project: Project, reference: String) {
+        val allow = NotificationAction.createSimpleExpiring(OnePassword.message("macroConsentAllow")) {
+            askLater(project, reference)
+        }
+        notification("envSecretCannotAsk", reference).addAction(allow).notify(project)
+    }
+
+    private fun askLater(project: Project, reference: String) {
+        try {
+            require(project, reference)
+        } catch (_: ProcessCanceledException) {
+            // A refusal is an answer, and require has already told the user.
+        }
+    }
+
     private fun tell(project: Project?, messageKey: String, reference: String) {
+        notification(messageKey, reference).notify(project)
+    }
+
+    private fun notification(messageKey: String, reference: String): Notification =
         NotificationGroupManager.getInstance()
             .getNotificationGroup("1Password")
             .createNotification(
                 OnePassword.message(messageKey, StringUtil.escapeXmlEntities(reference)),
                 NotificationType.WARNING,
             )
-            .notify(project)
-    }
 }

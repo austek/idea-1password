@@ -52,7 +52,7 @@ class OnePasswordConfigurable internal constructor(private val project: Project)
             lateinit var result: JLabel
             button("Forget Allowed Secrets") {
                 result.text = OnePassword.message("forgotAllowedSecrets", MacroConsent.forget())
-            }.comment("In every project, the plugin asks again before a macro reads a secret.")
+            }.comment("In every project, the plugin asks again before a macro or run configuration reads a secret.")
             result = label("").component
         }
     }
