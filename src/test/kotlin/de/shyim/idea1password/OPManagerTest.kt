@@ -137,8 +137,8 @@ class OPManagerTest : BasePlatformTestCase() {
     }
 
     fun testTheNullDeviceDependsOnTheSystem() {
-        assertEquals("NUL", OPManager.nullDevice(isWindows = true).path)
-        assertEquals("/dev/null", OPManager.nullDevice(isWindows = false).path)
+        assertEquals(File("NUL"), OPManager.nullDevice(isWindows = true))
+        assertEquals(File("/dev/null"), OPManager.nullDevice(isWindows = false))
     }
 
     fun testGeneratePasswordSendsTheAccount() {
