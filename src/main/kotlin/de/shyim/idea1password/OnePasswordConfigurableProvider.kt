@@ -5,8 +5,10 @@ import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.ConfigurableProvider
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
+import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
+import javax.swing.JLabel
 
 class OnePasswordConfigurableProvider(val project: Project): ConfigurableProvider() {
     override fun createConfigurable(): Configurable {
@@ -39,7 +41,19 @@ class OnePasswordConfigurable internal constructor(private val project: Project)
                 textField()
                     .bindText(settings::getAccount, settings::setAccount)
             }
+
+            forgetRow()
         }
         return panel
+    }
+
+    private fun Panel.forgetRow() {
+        row {
+            lateinit var result: JLabel
+            button("Forget Allowed Secrets") {
+                result.text = OnePassword.message("forgotAllowedSecrets", MacroConsent.forget())
+            }.comment("In every project, the plugin asks again before a macro reads a secret.")
+            result = label("").component
+        }
     }
 }

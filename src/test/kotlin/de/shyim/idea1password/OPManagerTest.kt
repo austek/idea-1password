@@ -116,7 +116,7 @@ class OPManagerTest : BasePlatformTestCase() {
     fun testAnExitCodeOtherThanOneIsAFailure() {
         dir.resolve("fail").writeText("6")
 
-        val error = runCatching { OPManager.readPath(project, "op://v/i/f") }.exceptionOrNull()
+        val error = runCatching { OPManager.readPath("op://v/i/f", "") }.exceptionOrNull()
 
         assertTrue(error is CommandExecutionFailed)
         assertEquals("fake failure\n", error?.message)
@@ -154,7 +154,7 @@ class OPManagerTest : BasePlatformTestCase() {
     fun testReadPathSendsTheAccount() {
         configure(account = "work")
 
-        assertEquals("secret-value", OPManager.readPath(project, "op://v/i/f"))
+        assertEquals("secret-value", OPManager.readPath("op://v/i/f", "work"))
 
         assertCall("ARGV: [read] [-n] [op://v/i/f]", "work")
     }
@@ -167,7 +167,7 @@ class OPManagerTest : BasePlatformTestCase() {
             { OPManager.listItemsInVault(project) },
             { OPManager.getItem(project, "i1") },
             { OPManager.generatePassword(project, "DB prod") },
-            { OPManager.readPath(project, "op://v/i/f") },
+            { OPManager.readPath("op://v/i/f", "") },
         )
 
         for (call in calls) {
@@ -186,12 +186,12 @@ class OPManagerTest : BasePlatformTestCase() {
             { OPManager.listItemsInVault(project) },
             { OPManager.getItem(project, "i1") },
             { OPManager.generatePassword(project, "DB prod") },
-            { OPManager.readPath(project, "op://v/i/f") },
+            { OPManager.readPath("op://v/i/f", "") },
         )
 
         for (call in calls) {
             val error = runCatching { call() }.exceptionOrNull()
-            assertTrue(error is CommandExecutionFailed)
+            assertTrue(error is CommandTimedOut)
             assertEquals("`op` did not finish within 200 ms", error?.message)
         }
     }

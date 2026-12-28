@@ -129,11 +129,9 @@ object OPManager {
         throw InvalidJSONResponseFromOP("Could not find reference in op command")
     }
 
-    fun readPath(project: Project?, reference: String): String {
+    fun readPath(reference: String, account: String): String {
         val commandLine = GeneralCommandLine(executable, "read", "-n", reference)
-        if (project != null) {
-            appendConfig(project, commandLine, false)
-        }
+        useAccount(commandLine, account)
         return run(commandLine)
     }
 
@@ -149,7 +147,7 @@ object OPManager {
         val output = CapturingProcessHandler(commandLine).runProcess(timeoutMillis)
 
         if (output.isTimeout) {
-            throw CommandExecutionFailed("`op` did not finish within $timeoutMillis ms")
+            throw CommandTimedOut("`op` did not finish within $timeoutMillis ms")
         }
         if (output.exitCode != 0) {
             throw CommandExecutionFailed(output.stderr)
@@ -161,16 +159,21 @@ object OPManager {
     private fun appendConfig(project: Project, cmd: GeneralCommandLine, addVault: Boolean = true) {
         val settings = OnePasswordSettings.getInstance(project)
 
-        if (settings.getAccount().isNotEmpty()) {
-            cmd.withEnvironment("OP_ACCOUNT", settings.getAccount())
-        }
+        useAccount(cmd, settings.getAccount())
 
         if (addVault && settings.getVault().isNotEmpty()) {
             cmd.addParameter("--vault")
             cmd.addParameter(settings.getVault())
         }
     }
+
+    private fun useAccount(cmd: GeneralCommandLine, account: String) {
+        if (account.isNotEmpty()) {
+            cmd.withEnvironment("OP_ACCOUNT", account)
+        }
+    }
 }
 
-class CommandExecutionFailed(message: String) : Exception(message)
+open class CommandExecutionFailed(message: String) : Exception(message)
+class CommandTimedOut(message: String) : CommandExecutionFailed(message)
 class InvalidJSONResponseFromOP(message: String) : Exception(message)

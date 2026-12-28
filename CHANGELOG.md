@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 - Requires a 2026.3 or later IDE
+- When 1Password cannot read a secret for the macro, a notification says why instead of an IDE error
+- The 1Password macro asks before it reads a secret reference for the first time, separately for each account setting, and names the account
+- An answer that the macro asks for without a project, such as for Java VM Options, counts for all projects
+- A "Forget Allowed Secrets" button in the settings withdraws the answers of all projects and says how many approvals it forgot
+- Where the macro cannot show the question, it does not read the secret, and the program can start without it
+- The 1Password macro stays empty where the IDE expands macros without asking the user, such as Database Tools scripts
+- The plugin description warns that secrets passed with the macro can be read by other programs
 - An unreadable 1Password CLI response no longer puts its content, which can include passwords, into the IDE log
 - The item and field lists show names that look like HTML as plain text
 - Error popups show `op` messages as plain text
